@@ -5,7 +5,7 @@ import SwiftUI
 /// Tight outer transparent margins keep photographic paper shadows soft while preventing invisible outer pixels
 /// from intercepting clicks meant for neighboring desktop windows.
 enum PaperCanvasMetrics {
-    static let topInset: CGFloat = 44
+    static let topInset: CGFloat = 48
     static let sideInset: CGFloat = 34
     static let bottomInset: CGFloat = 38
     static let paperCornerRadius: CGFloat = 16
@@ -63,8 +63,24 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
     case mint
     case sage
     case sand
+    case charcoal
+    case midnight
+    case espresso
+    case forest
+    case burgundy
+    case plum
 
     var id: String { rawValue }
+
+    /// True for deep dark archival paper stocks that require luminous light ink even in macOS Light Mode.
+    var prefersLightInk: Bool {
+        switch self {
+        case .charcoal, .midnight, .espresso, .forest, .burgundy, .plum:
+            return true
+        default:
+            return false
+        }
+    }
 
     var displayName: String {
         switch self {
@@ -80,6 +96,12 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
         case .mint: "Vintage Mint"
         case .sage: "Sage"
         case .sand: "Warm Stone"
+        case .charcoal: "Charcoal"
+        case .midnight: "Midnight"
+        case .espresso: "Espresso"
+        case .forest: "Forest"
+        case .burgundy: "Burgundy"
+        case .plum: "Plum"
         }
     }
 
@@ -110,6 +132,18 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
             return NSColor(name: nil) { $0.isDark ? NSColor(srgbRed: 0.118, green: 0.152, blue: 0.132, alpha: 0.98) : NSColor(srgbRed: 0.916, green: 0.949, blue: 0.922, alpha: 0.99) }
         case .sand:
             return NSColor(name: nil) { $0.isDark ? NSColor(srgbRed: 0.156, green: 0.148, blue: 0.136, alpha: 0.98) : NSColor(srgbRed: 0.942, green: 0.928, blue: 0.902, alpha: 0.99) }
+        case .charcoal:
+            return NSColor(srgbRed: 0.133, green: 0.125, blue: 0.118, alpha: 0.99)
+        case .midnight:
+            return NSColor(srgbRed: 0.106, green: 0.137, blue: 0.212, alpha: 0.99)
+        case .espresso:
+            return NSColor(srgbRed: 0.173, green: 0.129, blue: 0.106, alpha: 0.99)
+        case .forest:
+            return NSColor(srgbRed: 0.110, green: 0.180, blue: 0.149, alpha: 0.99)
+        case .burgundy:
+            return NSColor(srgbRed: 0.227, green: 0.110, blue: 0.137, alpha: 0.99)
+        case .plum:
+            return NSColor(srgbRed: 0.169, green: 0.122, blue: 0.212, alpha: 0.99)
         }
     }
 
@@ -133,6 +167,12 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
         case .mint: NSColor(srgbRed: 0.50, green: 0.76, blue: 0.67, alpha: 1)
         case .sage: NSColor(srgbRed: 0.56, green: 0.72, blue: 0.60, alpha: 1)
         case .sand: NSColor(srgbRed: 0.72, green: 0.68, blue: 0.61, alpha: 1)
+        case .charcoal: NSColor(srgbRed: 0.16, green: 0.15, blue: 0.14, alpha: 1)
+        case .midnight: NSColor(srgbRed: 0.13, green: 0.17, blue: 0.26, alpha: 1)
+        case .espresso: NSColor(srgbRed: 0.21, green: 0.15, blue: 0.12, alpha: 1)
+        case .forest: NSColor(srgbRed: 0.13, green: 0.22, blue: 0.18, alpha: 1)
+        case .burgundy: NSColor(srgbRed: 0.28, green: 0.13, blue: 0.17, alpha: 1)
+        case .plum: NSColor(srgbRed: 0.21, green: 0.15, blue: 0.27, alpha: 1)
         }
     }
 
@@ -152,6 +192,12 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
         case .mint: return dark ? Color(red: 0.52, green: 0.80, blue: 0.70).opacity(0.85) : Color(red: 0.26, green: 0.54, blue: 0.45).opacity(0.65)
         case .sage: return dark ? Color(red: 0.56, green: 0.76, blue: 0.62).opacity(0.85) : Color(red: 0.30, green: 0.48, blue: 0.36).opacity(0.65)
         case .sand: return dark ? Color(red: 0.74, green: 0.68, blue: 0.58).opacity(0.85) : Color(red: 0.52, green: 0.46, blue: 0.38).opacity(0.65)
+        case .charcoal: return Color(red: 0.86, green: 0.76, blue: 0.52).opacity(0.88)
+        case .midnight: return Color(red: 0.64, green: 0.78, blue: 0.96).opacity(0.88)
+        case .espresso: return Color(red: 0.88, green: 0.70, blue: 0.50).opacity(0.88)
+        case .forest: return Color(red: 0.64, green: 0.84, blue: 0.72).opacity(0.88)
+        case .burgundy: return Color(red: 0.92, green: 0.66, blue: 0.70).opacity(0.88)
+        case .plum: return Color(red: 0.80, green: 0.70, blue: 0.94).opacity(0.88)
         }
     }
 
@@ -386,6 +432,62 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
                 dimpleShade: Color.black
             )
 
+        // 6 Rich Dark Archival Stationery Stocks (stay deep tactile dark paper in BOTH Light & Dark macOS modes)
+        case (.charcoal, _):
+            PaperStockPalette(
+                topLight: Color(red: 0.165, green: 0.157, blue: 0.149),
+                bodyMid: Color(red: 0.133, green: 0.125, blue: 0.118),
+                bottomShade: Color(red: 0.106, green: 0.100, blue: 0.094),
+                cutEdgeHighlight: Color(red: 0.295, green: 0.282, blue: 0.268),
+                cutEdgeShade: Color(red: 0.055, green: 0.052, blue: 0.048),
+                dimpleShade: Color.black
+            )
+        case (.midnight, _):
+            PaperStockPalette(
+                topLight: Color(red: 0.134, green: 0.172, blue: 0.258),
+                bodyMid: Color(red: 0.106, green: 0.137, blue: 0.212),
+                bottomShade: Color(red: 0.082, green: 0.108, blue: 0.172),
+                cutEdgeHighlight: Color(red: 0.245, green: 0.305, blue: 0.435),
+                cutEdgeShade: Color(red: 0.042, green: 0.056, blue: 0.096),
+                dimpleShade: Color.black
+            )
+        case (.espresso, _):
+            PaperStockPalette(
+                topLight: Color(red: 0.212, green: 0.160, blue: 0.132),
+                bodyMid: Color(red: 0.173, green: 0.129, blue: 0.106),
+                bottomShade: Color(red: 0.138, green: 0.102, blue: 0.084),
+                cutEdgeHighlight: Color(red: 0.355, green: 0.278, blue: 0.232),
+                cutEdgeShade: Color(red: 0.072, green: 0.052, blue: 0.042),
+                dimpleShade: Color.black
+            )
+        case (.forest, _):
+            PaperStockPalette(
+                topLight: Color(red: 0.138, green: 0.220, blue: 0.184),
+                bodyMid: Color(red: 0.110, green: 0.180, blue: 0.149),
+                bottomShade: Color(red: 0.086, green: 0.144, blue: 0.118),
+                cutEdgeHighlight: Color(red: 0.245, green: 0.365, blue: 0.312),
+                cutEdgeShade: Color(red: 0.044, green: 0.076, blue: 0.062),
+                dimpleShade: Color.black
+            )
+        case (.burgundy, _):
+            PaperStockPalette(
+                topLight: Color(red: 0.275, green: 0.138, blue: 0.170),
+                bodyMid: Color(red: 0.227, green: 0.110, blue: 0.137),
+                bottomShade: Color(red: 0.182, green: 0.086, blue: 0.108),
+                cutEdgeHighlight: Color(red: 0.435, green: 0.245, blue: 0.288),
+                cutEdgeShade: Color(red: 0.096, green: 0.042, blue: 0.056),
+                dimpleShade: Color.black
+            )
+        case (.plum, _):
+            PaperStockPalette(
+                topLight: Color(red: 0.208, green: 0.152, blue: 0.258),
+                bodyMid: Color(red: 0.169, green: 0.122, blue: 0.212),
+                bottomShade: Color(red: 0.136, green: 0.096, blue: 0.172),
+                cutEdgeHighlight: Color(red: 0.345, green: 0.268, blue: 0.415),
+                cutEdgeShade: Color(red: 0.070, green: 0.048, blue: 0.094),
+                dimpleShade: Color.black
+            )
+
         @unknown default:
             paperStock(for: .light)
         }
@@ -418,18 +520,22 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
         case (.mint, .dark): Color(red: 0.76, green: 0.94, blue: 0.88).opacity(0.085)
         case (.sage, .dark): Color(red: 0.82, green: 0.92, blue: 0.85).opacity(0.085)
         case (.sand, .dark): Color(red: 0.90, green: 0.87, blue: 0.82).opacity(0.090)
+        case (.charcoal, _): Color(red: 0.95, green: 0.92, blue: 0.86).opacity(0.11)
+        case (.midnight, _): Color(red: 0.82, green: 0.89, blue: 0.99).opacity(0.12)
+        case (.espresso, _): Color(red: 0.96, green: 0.88, blue: 0.78).opacity(0.115)
+        case (.forest, _): Color(red: 0.82, green: 0.95, blue: 0.88).opacity(0.115)
+        case (.burgundy, _): Color(red: 0.98, green: 0.85, blue: 0.88).opacity(0.115)
+        case (.plum, _): Color(red: 0.91, green: 0.85, blue: 0.99).opacity(0.115)
         @unknown default: Color.primary.opacity(0.11)
         }
     }
 
     /// Whisper-subtle archival carmine vertical margin rule for Lined, Cornell, and Ledger stationery.
     func marginRuleColor(for colorScheme: ColorScheme) -> Color {
-        switch colorScheme {
-        case .dark:
-            return Color(red: 0.84, green: 0.45, blue: 0.44).opacity(0.16)
-        default:
-            return Color(red: 0.72, green: 0.31, blue: 0.30).opacity(0.17)
+        if prefersLightInk || colorScheme == .dark {
+            return Color(red: 0.88, green: 0.50, blue: 0.49).opacity(0.20)
         }
+        return Color(red: 0.72, green: 0.31, blue: 0.30).opacity(0.17)
     }
 
     /// Refined low-contrast archival micro-dot & crosshair ink.
@@ -459,6 +565,12 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
         case (.mint, .dark): Color(red: 0.75, green: 0.93, blue: 0.87).opacity(0.16)
         case (.sage, .dark): Color(red: 0.80, green: 0.91, blue: 0.84).opacity(0.16)
         case (.sand, .dark): Color(red: 0.89, green: 0.86, blue: 0.80).opacity(0.16)
+        case (.charcoal, _): Color(red: 0.95, green: 0.92, blue: 0.86).opacity(0.20)
+        case (.midnight, _): Color(red: 0.82, green: 0.89, blue: 0.99).opacity(0.21)
+        case (.espresso, _): Color(red: 0.96, green: 0.88, blue: 0.78).opacity(0.20)
+        case (.forest, _): Color(red: 0.82, green: 0.95, blue: 0.88).opacity(0.20)
+        case (.burgundy, _): Color(red: 0.98, green: 0.85, blue: 0.88).opacity(0.20)
+        case (.plum, _): Color(red: 0.91, green: 0.85, blue: 0.99).opacity(0.20)
         @unknown default: Color.primary.opacity(0.17)
         }
     }
@@ -658,6 +770,102 @@ enum NoteTint: String, CaseIterable, Codable, Identifiable, Sendable {
                     metalRoughness: 0.24
                 )
             )
+        case .charcoal:
+            // Champagne satin brass on sumi charcoal
+            PinEnamelPalette(
+                softboxTint: Color(red: 0.99, green: 0.95, blue: 0.84),
+                highlight: Color(red: 0.88, green: 0.76, blue: 0.48),
+                midtone: Color(red: 0.70, green: 0.56, blue: 0.32),
+                deepShadow: Color(red: 0.38, green: 0.28, blue: 0.14),
+                reflected: Color(red: 0.96, green: 0.88, blue: 0.68),
+                metalFinish: .satinBrass,
+                pbr: PinPBRMaterialSpec(
+                    crownRed: 0.88, crownGreen: 0.75, crownBlue: 0.46,
+                    crownMetalness: 0.90, crownRoughness: 0.20, crownClearCoat: 0.30,
+                    metalRed: 0.88, metalGreen: 0.76, metalBlue: 0.48,
+                    metalRoughness: 0.22
+                )
+            )
+        case .midnight:
+            // Brushed silver-pearl titanium on deep indigo
+            PinEnamelPalette(
+                softboxTint: Color(red: 0.92, green: 0.95, blue: 1.0),
+                highlight: Color(red: 0.76, green: 0.82, blue: 0.92),
+                midtone: Color(red: 0.54, green: 0.62, blue: 0.76),
+                deepShadow: Color(red: 0.26, green: 0.32, blue: 0.44),
+                reflected: Color(red: 0.88, green: 0.92, blue: 0.98),
+                metalFinish: .brushedTitanium,
+                pbr: PinPBRMaterialSpec(
+                    crownRed: 0.76, crownGreen: 0.82, crownBlue: 0.92,
+                    crownMetalness: 0.82, crownRoughness: 0.18, crownClearCoat: 0.50,
+                    metalRed: 0.88, metalGreen: 0.90, metalBlue: 0.94,
+                    metalRoughness: 0.20
+                )
+            )
+        case .espresso:
+            // Warm burnished copper-gold on espresso cocoa
+            PinEnamelPalette(
+                softboxTint: Color(red: 0.99, green: 0.88, blue: 0.76),
+                highlight: Color(red: 0.86, green: 0.62, blue: 0.42),
+                midtone: Color(red: 0.68, green: 0.44, blue: 0.26),
+                deepShadow: Color(red: 0.36, green: 0.22, blue: 0.12),
+                reflected: Color(red: 0.94, green: 0.78, blue: 0.64),
+                metalFinish: .satinBrass,
+                pbr: PinPBRMaterialSpec(
+                    crownRed: 0.84, crownGreen: 0.58, crownBlue: 0.36,
+                    crownMetalness: 0.82, crownRoughness: 0.20, crownClearCoat: 0.40,
+                    metalRed: 0.88, metalGreen: 0.74, metalBlue: 0.48,
+                    metalRoughness: 0.22
+                )
+            )
+        case .forest:
+            // Heritage antique brass + sage enamel on deep pine
+            PinEnamelPalette(
+                softboxTint: Color(red: 0.96, green: 0.94, blue: 0.82),
+                highlight: Color(red: 0.82, green: 0.74, blue: 0.48),
+                midtone: Color(red: 0.62, green: 0.54, blue: 0.32),
+                deepShadow: Color(red: 0.32, green: 0.28, blue: 0.15),
+                reflected: Color(red: 0.90, green: 0.84, blue: 0.64),
+                metalFinish: .satinBrass,
+                pbr: PinPBRMaterialSpec(
+                    crownRed: 0.82, crownGreen: 0.72, crownBlue: 0.44,
+                    crownMetalness: 0.88, crownRoughness: 0.21, crownClearCoat: 0.35,
+                    metalRed: 0.86, metalGreen: 0.74, metalBlue: 0.46,
+                    metalRoughness: 0.22
+                )
+            )
+        case .burgundy:
+            // Luminous rose-gold enamel on Bordeaux velvet
+            PinEnamelPalette(
+                softboxTint: Color(red: 0.99, green: 0.90, blue: 0.88),
+                highlight: Color(red: 0.88, green: 0.66, blue: 0.62),
+                midtone: Color(red: 0.70, green: 0.46, blue: 0.44),
+                deepShadow: Color(red: 0.38, green: 0.22, blue: 0.22),
+                reflected: Color(red: 0.94, green: 0.80, blue: 0.78),
+                metalFinish: .roseBronze,
+                pbr: PinPBRMaterialSpec(
+                    crownRed: 0.86, crownGreen: 0.62, crownBlue: 0.58,
+                    crownMetalness: 0.84, crownRoughness: 0.19, crownClearCoat: 0.45,
+                    metalRed: 0.88, metalGreen: 0.68, metalBlue: 0.64,
+                    metalRoughness: 0.22
+                )
+            )
+        case .plum:
+            // Soft lilac-silver pearl + brushed titanium on twilight aubergine
+            PinEnamelPalette(
+                softboxTint: Color(red: 0.94, green: 0.90, blue: 1.0),
+                highlight: Color(red: 0.78, green: 0.70, blue: 0.90),
+                midtone: Color(red: 0.58, green: 0.48, blue: 0.72),
+                deepShadow: Color(red: 0.30, green: 0.24, blue: 0.42),
+                reflected: Color(red: 0.88, green: 0.84, blue: 0.96),
+                metalFinish: .brushedTitanium,
+                pbr: PinPBRMaterialSpec(
+                    crownRed: 0.74, crownGreen: 0.64, crownBlue: 0.88,
+                    crownMetalness: 0.50, crownRoughness: 0.18, crownClearCoat: 0.85,
+                    metalRed: 0.86, metalGreen: 0.87, metalBlue: 0.92,
+                    metalRoughness: 0.21
+                )
+            )
         }
     }
 }
@@ -702,8 +910,12 @@ enum NoteFastener: String, CaseIterable, Codable, Identifiable, Sendable {
     case pin
     case clearTape
     case washiTape
+    case patternedTape
+    case cornerTape
     case paperclip
     case binderClip
+    case bulldogClip
+    case safetyPin
 
     var id: String { rawValue }
 
@@ -712,8 +924,12 @@ enum NoteFastener: String, CaseIterable, Codable, Identifiable, Sendable {
         case .pin: "Push-Pin"
         case .clearTape: "Clear Tape"
         case .washiTape: "Washi Tape"
+        case .patternedTape: "Patterned Tape"
+        case .cornerTape: "Corner Tape"
         case .paperclip: "Paperclip"
         case .binderClip: "Binder Clip"
+        case .bulldogClip: "Bulldog Clip"
+        case .safetyPin: "Safety Pin"
         }
     }
 
@@ -722,8 +938,12 @@ enum NoteFastener: String, CaseIterable, Codable, Identifiable, Sendable {
         case .pin: "pin"
         case .clearTape: "rectangle.dashed"
         case .washiTape: "rectangle.fill"
+        case .patternedTape: "sparkles"
+        case .cornerTape: "square.dashed"
         case .paperclip: "paperclip"
         case .binderClip: "paperclip.circle"
+        case .bulldogClip: "rectangle.topthird.inset.filled"
+        case .safetyPin: "link"
         }
     }
 }
@@ -750,6 +970,10 @@ enum PaperStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     case kraft
     case watercolor
     case linen
+    case gingham
+    case stitched
+    case collage
+    case spiral
 
     var id: String { rawValue }
 
@@ -767,6 +991,10 @@ enum PaperStyle: String, CaseIterable, Codable, Identifiable, Sendable {
         case .kraft: "Raw Kraft"
         case .watercolor: "Watercolor Rag"
         case .linen: "Woven Linen"
+        case .gingham: "Gingham Plaid"
+        case .stitched: "Stitched Card"
+        case .collage: "Layered Collage"
+        case .spiral: "Spiral Tear"
         }
     }
 
@@ -784,31 +1012,36 @@ enum PaperStyle: String, CaseIterable, Codable, Identifiable, Sendable {
         case .kraft: "shippingbox"
         case .watercolor: "paintbrush.pointed"
         case .linen: "square.grid.3x3"
+        case .gingham: "checkerboard.rectangle"
+        case .stitched: "rectangle.dashed"
+        case .collage: "square.on.square.dashed"
+        case .spiral: "list.bullet.indent"
         }
     }
 
     var textureKind: PaperTextureKind {
         switch self {
-        case .rounded, .tornBottom, .stacked:
+        case .rounded, .tornBottom, .stacked, .stitched:
             return .laidCotton
-        case .sharp, .perforated, .looseLeaf:
+        case .sharp, .perforated, .looseLeaf, .spiral:
             return .smoothArchival
-        case .deckle, .watercolor:
+        case .deckle, .watercolor, .collage:
             return .coldPressWatercolor
         case .kraft, .ticket:
             return .recycledKraft
-        case .linen:
+        case .linen, .gingham:
             return .linenWeave
         case .scalloped:
             return .vellumParchment
         }
     }
 
-    /// Extra leading text inset needed for styles with left punch holes (e.g. Loose-Leaf).
+    /// Extra leading text inset needed for styles with left punch holes (e.g. Loose-Leaf, Spiral Tear).
     var extraLeadingContentInset: CGFloat {
         switch self {
         case .looseLeaf: return 18
-        case .scalloped, .deckle: return 4
+        case .spiral: return 14
+        case .scalloped, .deckle, .collage: return 4
         default: return 0
         }
     }
@@ -817,7 +1050,7 @@ enum PaperStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     var extraTopContentInset: CGFloat {
         switch self {
         case .perforated: return 10
-        case .scalloped, .deckle: return 4
+        case .scalloped, .deckle, .collage: return 4
         default: return 0
         }
     }
@@ -825,11 +1058,120 @@ enum PaperStyle: String, CaseIterable, Codable, Identifiable, Sendable {
     /// Whether the bottom-right page curl fits cleanly on this edge geometry.
     var supportsPageCurl: Bool {
         switch self {
-        case .rounded, .sharp, .perforated, .looseLeaf, .stacked, .kraft, .watercolor, .linen:
+        case .rounded, .sharp, .perforated, .looseLeaf, .stacked, .kraft, .watercolor, .linen, .gingham, .stitched, .spiral:
             return true
-        case .deckle, .tornBottom, .scalloped, .ticket:
+        case .deckle, .tornBottom, .scalloped, .ticket, .collage:
             return false
         }
+    }
+}
+
+/// Curated archival typography styles with paired Latin + CJK macOS system font cascades.
+enum NoteFontStyle: String, CaseIterable, Codable, Identifiable, Sendable {
+    case system
+    case rounded
+    case handwritten
+    case serif
+    case mono
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .system: "Clean"
+        case .rounded: "Rounded"
+        case .handwritten: "Handwritten"
+        case .serif: "Editorial"
+        case .mono: "Typewriter"
+        }
+    }
+
+    /// Resolves a paired Latin + CJK `NSFont` using CoreText cascade lists so both English and Chinese
+    /// render with matching typographic character (never falling back to plain PingFang on Handwritten/Editorial).
+    func nsFont(size: CGFloat, weight: NSFont.Weight = .regular, italic: Bool = false) -> NSFont {
+        let isHeavy = weight.rawValue >= NSFont.Weight.medium.rawValue
+        let baseFont: NSFont
+        let cjkFallbacks: [String]
+
+        switch self {
+        case .system:
+            baseFont = NSFont.systemFont(ofSize: size, weight: weight)
+            cjkFallbacks = []
+        case .rounded:
+            let sys = NSFont.systemFont(ofSize: size, weight: weight)
+            if let desc = sys.fontDescriptor.withDesign(.rounded),
+               let rounded = NSFont(descriptor: desc, size: size) {
+                baseFont = rounded
+            } else {
+                baseFont = sys
+            }
+            cjkFallbacks = isHeavy
+                ? ["STYuanti-SC-Bold", "STYuanti-SC-Regular", "HiraMaruProN-W4"]
+                : ["STYuanti-SC-Regular", "HiraMaruProN-W4"]
+        case .handwritten:
+            let latinCandidates = isHeavy
+                ? ["Noteworthy-Bold", "BradleyHandITCTT-Bold", "ChalkboardSE-Bold"]
+                : ["Noteworthy-Light", "Noteworthy-Bold", "ChalkboardSE-Regular"]
+            baseFont = latinCandidates.compactMap { NSFont(name: $0, size: size) }.first
+                ?? NSFont.systemFont(ofSize: size, weight: weight)
+            cjkFallbacks = isHeavy
+                ? ["HanziPenSC-W5", "HannotateSC-W7", "Klee-Demibold", "STKaitiSC-Bold"]
+                : ["HanziPenSC-W3", "HannotateSC-W5", "Klee-Medium", "STKaitiSC-Regular"]
+        case .serif:
+            let sys = NSFont.systemFont(ofSize: size, weight: weight)
+            if let desc = sys.fontDescriptor.withDesign(.serif),
+               let serif = NSFont(descriptor: desc, size: size) {
+                baseFont = serif
+            } else {
+                baseFont = NSFont(name: isHeavy ? "Georgia-Bold" : "Georgia", size: size) ?? sys
+            }
+            cjkFallbacks = isHeavy
+                ? ["STSongti-SC-Bold", "STSongti-SC-Regular", "STSong"]
+                : ["STSongti-SC-Regular", "STSong"]
+        case .mono:
+            baseFont = NSFont.monospacedSystemFont(ofSize: size, weight: weight)
+            cjkFallbacks = isHeavy
+                ? ["PingFangSC-Semibold", "PingFangSC-Regular"]
+                : ["PingFangSC-Regular"]
+        }
+
+        let cascadeDescriptors: [NSFontDescriptor] = cjkFallbacks.compactMap { name in
+            guard NSFont(name: name, size: size) != nil else { return nil }
+            return NSFontDescriptor(name: name, size: size)
+        }
+
+        var resolved = baseFont
+        if italic {
+            resolved = NSFontManager.shared.convert(resolved, toHaveTrait: .italicFontMask)
+        }
+
+        if !cascadeDescriptors.isEmpty {
+            let cascadedDesc = resolved.fontDescriptor.addingAttributes([
+                .cascadeList: cascadeDescriptors
+            ])
+            if let cascaded = NSFont(descriptor: cascadedDesc, size: size) {
+                resolved = cascaded
+            }
+        }
+
+        return resolved
+    }
+
+    /// SwiftUI `Font` matching `nsFont(size:weight:)` (preserves CJK cascade via `Font(nsFont)`).
+    func swiftUIFont(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        let nsWeight: NSFont.Weight
+        switch weight {
+        case .ultraLight: nsWeight = .ultraLight
+        case .thin: nsWeight = .thin
+        case .light: nsWeight = .light
+        case .medium: nsWeight = .medium
+        case .semibold: nsWeight = .semibold
+        case .bold: nsWeight = .bold
+        case .heavy: nsWeight = .heavy
+        case .black: nsWeight = .black
+        default: nsWeight = .regular
+        }
+        return Font(nsFont(size: size, weight: nsWeight))
     }
 }
 

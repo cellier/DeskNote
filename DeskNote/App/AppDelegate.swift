@@ -58,9 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         // App menu
         let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu(title: "DeskNote")
+        let appMenu = NSMenu(title: "Paperie")
         appMenu.addItem(
-            withTitle: "Quit DeskNote",
+            withTitle: "Quit Paperie",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -122,12 +122,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
             let symbolConfig = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
-            let image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "DeskNote")?
+            let image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "Paperie")?
                 .withSymbolConfiguration(symbolConfig)
             image?.isTemplate = true
             button.image = image
             button.imagePosition = .imageOnly
-            button.toolTip = "DeskNote"
+            button.toolTip = "Paperie"
             button.action = #selector(togglePopover(_:))
             button.target = self
         }

@@ -27,6 +27,32 @@ final class MarkdownTextView: NSTextView {
     var onTextChange: ((String) -> Void)?
     var onRequestClose: (() -> Void)?
     var onRequestNewNote: (() -> Void)?
+    var fontStyle: NoteFontStyle = .system {
+        didSet {
+            guard oldValue != fontStyle else { return }
+            font = bodyFont
+            if !hasMarkedText() {
+                restyleAndCache()
+            }
+        }
+    }
+    var hasDrawing: Bool = false {
+        didSet {
+            if oldValue != hasDrawing {
+                needsDisplay = true
+            }
+        }
+    }
+    var prefersLightInk: Bool = false {
+        didSet {
+            guard oldValue != prefersLightInk else { return }
+            insertionPointColor = MarkdownStyler.resolvedInkColor(prefersLightInk: prefersLightInk)
+            if !hasMarkedText() {
+                restyleAndCache()
+            }
+            needsDisplay = true
+        }
+    }
 
     private var cachedTodos: [MarkdownTodoItem] = []
     private var cachedBullets: [MarkdownBulletItem] = []
@@ -36,7 +62,9 @@ final class MarkdownTextView: NSTextView {
     private var contextMenuLinkURL: URL?
     private var lastThumbnailMaxWidth: CGFloat = 0
 
-    private let bodyFont = NSFont.systemFont(ofSize: MarkdownStyler.bodyFontSize, weight: .regular)
+    private var bodyFont: NSFont {
+        fontStyle.nsFont(size: MarkdownStyler.bodyFontSize, weight: .regular)
+    }
 
     override init(frame frameRect: NSRect, textContainer container: NSTextContainer?) {
         super.init(frame: frameRect, textContainer: container)
@@ -62,8 +90,9 @@ final class MarkdownTextView: NSTextView {
         isHorizontallyResizable = false
         isVerticallyResizable = true
         autoresizingMask = [.width]
-        textContainerInset = NSSize(width: 14, height: 8)
+        textContainerInset = NSSize(width: 18, height: 8)
         textContainer?.lineFragmentPadding = 2
+        textContainer?.lineBreakMode = .byWordWrapping
         textContainer?.widthTracksTextView = true
         font = bodyFont
         defaultParagraphStyle = MarkdownStyler.defaultParagraphStyle()
@@ -78,7 +107,7 @@ final class MarkdownTextView: NSTextView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        insertionPointColor = MarkdownStyler.inkColor
+        insertionPointColor = MarkdownStyler.resolvedInkColor(prefersLightInk: prefersLightInk)
         if !hasMarkedText() {
             restyleAndCache()
         }
@@ -198,7 +227,7 @@ final class MarkdownTextView: NSTextView {
     func rescaleInlineImagesIfNeeded() {
         guard let storage = textStorage, storage.length > 0 else { return }
         let targetWidth = availableImageWidth()
-        guard abs(targetWidth - lastThumbnailMaxWidth) > 8.0 else { return }
+        guard abs(targetWidth - lastThumbnailMaxWidth) > 2.0 else { return }
         lastThumbnailMaxWidth = targetWidth
 
         var updatedAny = false
@@ -216,14 +245,24 @@ final class MarkdownTextView: NSTextView {
             updatedAny = true
         }
         if updatedAny {
+            if let textContainer {
+                layoutManager?.ensureLayout(for: textContainer)
+            }
             needsDisplay = true
             window?.invalidateCursorRects(for: self)
         }
     }
 
     private func availableImageWidth() -> CGFloat {
-        let containerWidth = textContainer?.containerSize.width ?? max(220, bounds.width - textContainerInset.width * 2)
-        return max(100, containerWidth - 10)
+        let visibleTextWidth: CGFloat
+        if let containerWidth = textContainer?.containerSize.width,
+           containerWidth > 1,
+           containerWidth < 10_000 {
+            visibleTextWidth = containerWidth
+        } else {
+            visibleTextWidth = bounds.width - textContainerInset.width * 2
+        }
+        return max(120, visibleTextWidth - 4)
     }
 
     // MARK: - Paste & Drag-and-Drop (Text, Links, and Images)
@@ -421,7 +460,7 @@ final class MarkdownTextView: NSTextView {
         defer { isApplyingStyle = false }
 
         let savedSelection = selectedRange()
-        MarkdownStyler.applyStyling(to: storage)
+        MarkdownStyler.applyStyling(to: storage, fontStyle: fontStyle, prefersLightInk: prefersLightInk)
 
         let currentText = string
         cachedTodos = MarkdownStyler.parseTodos(in: currentText)
@@ -440,10 +479,18 @@ final class MarkdownTextView: NSTextView {
 
     private func updateTypingAttributesForSelection() {
         guard let storage = textStorage else {
-            typingAttributes = MarkdownStyler.defaultTypingAttributes()
+            typingAttributes = MarkdownStyler.defaultTypingAttributes(
+                fontStyle: fontStyle,
+                prefersLightInk: prefersLightInk
+            )
             return
         }
-        typingAttributes = MarkdownStyler.typingAttributes(at: selectedRange().location, in: storage)
+        typingAttributes = MarkdownStyler.typingAttributes(
+            at: selectedRange().location,
+            in: storage,
+            fontStyle: fontStyle,
+            prefersLightInk: prefersLightInk
+        )
     }
 
     // MARK: - Custom Drawing (Checkboxes, Bullets, Placeholder)
@@ -451,8 +498,10 @@ final class MarkdownTextView: NSTextView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
 
-        if string.isEmpty {
-            drawPlaceholder()
+        if (textStorage?.length ?? 0) == 0 && string.isEmpty {
+            if !hasDrawing {
+                drawPlaceholder()
+            }
             return
         }
 
@@ -464,7 +513,7 @@ final class MarkdownTextView: NSTextView {
         let placeholder = "Write a note..." as NSString
         let attrs: [NSAttributedString.Key: Any] = [
             .font: bodyFont,
-            .foregroundColor: MarkdownStyler.syntaxInkColor,
+            .foregroundColor: MarkdownStyler.resolvedSyntaxInkColor(prefersLightInk: prefersLightInk),
             .paragraphStyle: MarkdownStyler.defaultParagraphStyle()
         ]
         let padding = textContainer?.lineFragmentPadding ?? 2
@@ -501,7 +550,9 @@ final class MarkdownTextView: NSTextView {
                 NSColor.white.setStroke()
                 check.stroke()
             } else {
-                MarkdownStyler.secondaryInkColor.withAlphaComponent(0.72).setStroke()
+                MarkdownStyler.resolvedSecondaryInkColor(prefersLightInk: prefersLightInk)
+                    .withAlphaComponent(prefersLightInk ? 0.85 : 0.72)
+                    .setStroke()
                 path.lineWidth = 1.25
                 path.stroke()
             }
@@ -522,7 +573,7 @@ final class MarkdownTextView: NSTextView {
                 height: dotSize
             )
             guard dotRect.intersects(dirtyRect) else { continue }
-            MarkdownStyler.secondaryInkColor.setFill()
+            MarkdownStyler.resolvedSecondaryInkColor(prefersLightInk: prefersLightInk).setFill()
             NSBezierPath(ovalIn: dotRect).fill()
         }
     }

@@ -8,6 +8,7 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
     private var panels: [UUID: StickyNotePanel] = [:]
     private var hoveredDockedPanelIDs: Set<UUID> = []
     private var animationGenerations: [UUID: Int] = [:]
+    private var animationTimers: [UUID: Timer] = [:]
     private var armedDockEdge: DockedEdge?
 
     private var defaultSize: NSSize {
@@ -20,8 +21,8 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
     private let cascadeOffset: CGFloat = 28
 
     // Intentional screen-edge docking geometry & animation constants
-    private let paperDockThreshold: CGFloat = 2
-    private let cursorDockThreshold: CGFloat = 3
+    private let horizontalDockPushPastThreshold: CGFloat = 56
+    private let topDockPushPastThreshold: CGFloat = 36
     private let dockHapticResetMargin: CGFloat = 12
     private let dockTabThickness: CGFloat = 16
     private let dockTabLength: CGFloat = 96
@@ -46,6 +47,7 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
         for id in openIDs {
             guard let note = notesByID[id], note.isPinned else {
                 hoveredDockedPanelIDs.remove(id)
+                animationTimers.removeValue(forKey: id)?.invalidate()
                 animationGenerations.removeValue(forKey: id)
                 if let panel = panels.removeValue(forKey: id) {
                     panel.orderOut(nil)
@@ -497,8 +499,9 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Intentional docking rule: docks ONLY when the visible paper edge is pushed flush (`<= 2pt`)
-    /// against/past the screen edge, OR the mouse cursor hits within `<= 3pt` of that edge.
+    /// Intentional push-past-edge docking rule: docks ONLY when the visible paper is pushed meaningfully
+    /// past the screen edge (`>= 56pt` past left/right or `>= 36pt` past top). Merely touching the edge
+    /// with the paper or cursor never triggers accidental docking.
     func detectDockEdge(
         for panelFrame: NSRect,
         mouseLocation: NSPoint? = nil,
@@ -513,21 +516,18 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
             ?? (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
         guard let visible else { return nil }
 
-        let edgeCandidates: [(DockedEdge, CGFloat, CGFloat?)] = [
-            (.left, paper.minX - visible.minX, mouseLocation.map { $0.x - visible.minX }),
-            (.right, visible.maxX - paper.maxX, mouseLocation.map { visible.maxX - $0.x }),
-            (.top, visible.maxY - paper.maxY, mouseLocation.map { visible.maxY - $0.y })
+        let edgeCandidates: [(DockedEdge, CGFloat, CGFloat)] = [
+            (.left, visible.minX - paper.minX, horizontalDockPushPastThreshold),
+            (.right, paper.maxX - visible.maxX, horizontalDockPushPastThreshold),
+            (.top, paper.maxY - visible.maxY, topDockPushPastThreshold)
         ]
 
-        let qualifying: [(DockedEdge, CGFloat)] = edgeCandidates.compactMap { edge, paperDist, cursorDist in
-            let paperQualifies = paperDist <= paperDockThreshold
-            let cursorQualifies = cursorDist.map { $0 <= cursorDockThreshold } ?? false
-            guard paperQualifies || cursorQualifies else { return nil }
-            let score = min(paperDist, cursorDist ?? .greatestFiniteMagnitude)
-            return (edge, score)
+        let qualifying: [(DockedEdge, CGFloat)] = edgeCandidates.compactMap { edge, overshoot, threshold in
+            guard overshoot >= threshold else { return nil }
+            return (edge, overshoot - threshold)
         }
 
-        return qualifying.min(by: { $0.1 < $1.1 })?.0
+        return qualifying.max(by: { $0.1 < $1.1 })?.0
     }
 
     private func edgeClearance(
@@ -543,11 +543,11 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
 
         switch edge {
         case .left:
-            return min(paper.minX - visible.minX, mouseLocation.x - visible.minX)
+            return paper.minX - (visible.minX - horizontalDockPushPastThreshold)
         case .right:
-            return min(visible.maxX - paper.maxX, visible.maxX - mouseLocation.x)
+            return (visible.maxX + horizontalDockPushPastThreshold) - paper.maxX
         case .top:
-            return min(visible.maxY - paper.maxY, visible.maxY - mouseLocation.y)
+            return (visible.maxY + topDockPushPastThreshold) - paper.maxY
         }
     }
 
@@ -582,22 +582,52 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
         completion: (() -> Void)? = nil
     ) {
         let noteID = panel.noteID
+        animationTimers[noteID]?.invalidate()
+        animationTimers[noteID] = nil
+
         let generation = (animationGenerations[noteID] ?? 0) + 1
         animationGenerations[noteID] = generation
 
-        panel.beginProgrammaticFrameChange()
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = duration
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
-            context.allowsImplicitAnimation = true
-            panel.animator().setFrame(targetFrame, display: true)
-        }, completionHandler: { [weak self, weak panel] in
-            Task { @MainActor in
-                panel?.endProgrammaticFrameChange()
-                guard let self, self.animationGenerations[noteID] == generation else { return }
-                completion?()
+        let startFrame = panel.frame
+        guard duration > 0.001, startFrame != targetFrame else {
+            panel.performProgrammaticFrameChange {
+                panel.setFrame(targetFrame, display: true)
             }
-        })
+            completion?()
+            return
+        }
+
+        let startTime = CACurrentMediaTime()
+        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self, weak panel] timer in
+            MainActor.assumeIsolated {
+                guard let self, let panel, self.animationGenerations[noteID] == generation else {
+                    timer.invalidate()
+                    return
+                }
+                let elapsed = CACurrentMediaTime() - startTime
+                let rawT = min(max(elapsed / duration, 0), 1)
+                let t = 1.0 - pow(1.0 - rawT, 3)
+
+                let currentRect = NSRect(
+                    x: startFrame.origin.x + (targetFrame.origin.x - startFrame.origin.x) * t,
+                    y: startFrame.origin.y + (targetFrame.origin.y - startFrame.origin.y) * t,
+                    width: startFrame.size.width + (targetFrame.size.width - startFrame.size.width) * t,
+                    height: startFrame.size.height + (targetFrame.size.height - startFrame.size.height) * t
+                )
+
+                panel.performProgrammaticFrameChange {
+                    panel.setFrame(rawT >= 1 ? targetFrame : currentRect, display: true)
+                }
+
+                if rawT >= 1 {
+                    timer.invalidate()
+                    self.animationTimers[noteID] = nil
+                    completion?()
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        animationTimers[noteID] = timer
     }
 
     // MARK: - Positioning & Geometry

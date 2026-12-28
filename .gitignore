@@ -6,6 +6,7 @@
 
 # Xcode
 build/
+build_release/
 DerivedData/
 *.pbxuser
 !default.pbxuser
@@ -33,3 +34,7 @@ xcuserdata/
 # Editors / temporary files
 *.swp
 *~
+
+# Marketing & release assets
+Paperie-Promo-4K.mp4
+AppStoreScreenshots/

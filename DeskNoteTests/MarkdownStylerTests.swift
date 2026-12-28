@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import DeskNote
 
@@ -480,6 +481,209 @@ final class MarkdownStylerTests: XCTestCase {
         // Single-line note has no body excerpt
         XCTAssertNil(NoteCardFormatter.bodyExcerpt(from: "# Only title"))
         XCTAssertNil(NoteCardFormatter.bodyExcerpt(from: "   \n\n"))
+    }
+
+    func testDrawingStorageSaveLoadAndRenderProducesOpaquePixelsAtStrokeLocation() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("DeskNoteDrawingTest-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        setenv("DESKNOTE_STORAGE_PATH", tempDir.appendingPathComponent("notes.json").path, 1)
+        defer { unsetenv("DESKNOTE_STORAGE_PATH") }
+
+        let stroke = DrawingStroke(
+            tool: .fountainPen,
+            color: .inkBlack,
+            baseWidth: 6.0,
+            points: [
+                DrawingPoint(x: 40, y: 30, widthFactor: 1.0),
+                DrawingPoint(x: 120, y: 30, widthFactor: 1.0),
+                DrawingPoint(x: 200, y: 30, widthFactor: 1.0)
+            ]
+        )
+        let doc = DrawingDocument(canvasWidth: 240, canvasHeight: 200, strokes: [stroke])
+
+        let filename = try XCTUnwrap(DrawingStorageManager.saveDocument(doc, existingFilename: nil))
+        XCTAssertTrue(filename.hasSuffix(".drawing.json"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: DrawingStorageManager.url(for: filename).path))
+
+        let loadedDoc = try XCTUnwrap(DrawingStorageManager.loadDocument(named: filename))
+        XCTAssertEqual(loadedDoc.strokes.count, 1)
+
+        let renderedPreview = await DrawingStorageManager.loadAndRenderPreview(
+            named: filename,
+            targetSize: CGSize(width: 240, height: 200)
+        )
+        let preview = try XCTUnwrap(renderedPreview)
+        XCTAssertNotNil(DrawingStorageManager.cachedPreview(named: filename))
+
+        let cgImage = try XCTUnwrap(preview.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        XCTAssertEqual(cgImage.width, 480)
+        XCTAssertEqual(cgImage.height, 400)
+
+        let data = try XCTUnwrap(cgImage.dataProvider?.data)
+        let ptr = CFDataGetBytePtr(data)!
+        let bytesPerRow = cgImage.bytesPerRow
+
+        let strokeOffset = 60 * bytesPerRow + 240 * 4
+        let strokeAlpha = ptr[strokeOffset + 3]
+        XCTAssertGreaterThan(strokeAlpha, 200, "Rendered drawing preview must contain opaque stroke pixels at (120, 30)")
+
+        let emptyOffset = 340 * bytesPerRow + 240 * 4
+        let emptyAlpha = ptr[emptyOffset + 3]
+        XCTAssertEqual(emptyAlpha, 0, "Empty region at (120, 170) must remain transparent (verifying top-left orientation)")
+    }
+
+    func testDrawingStoragePreservesAndRendersScrolledStrokeBeyondViewportHeight() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("DeskNoteScrolledDrawingTest-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        setenv("DESKNOTE_STORAGE_PATH", tempDir.appendingPathComponent("notes.json").path, 1)
+        defer { unsetenv("DESKNOTE_STORAGE_PATH") }
+
+        let stroke = DrawingStroke(
+            tool: .fountainPen,
+            color: .inkBlue,
+            baseWidth: 6.0,
+            points: [
+                DrawingPoint(x: 40, y: 350, widthFactor: 1.0),
+                DrawingPoint(x: 120, y: 350, widthFactor: 1.0),
+                DrawingPoint(x: 200, y: 350, widthFactor: 1.0)
+            ]
+        )
+        let doc = DrawingDocument(canvasWidth: 240, canvasHeight: 200, strokes: [stroke])
+
+        let filename = try XCTUnwrap(DrawingStorageManager.saveDocument(doc, existingFilename: nil))
+        let rendered = await DrawingStorageManager.loadAndRenderPreview(
+            named: filename,
+            targetSize: CGSize(width: 240, height: 200)
+        )
+        let preview = try XCTUnwrap(rendered)
+        XCTAssertGreaterThanOrEqual(preview.size.height, 374, "Preview height must expand to include scrolled strokes beyond viewport height")
+
+        let cgImage = try XCTUnwrap(preview.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let data = try XCTUnwrap(cgImage.dataProvider?.data)
+        let ptr = CFDataGetBytePtr(data)!
+        let bytesPerRow = cgImage.bytesPerRow
+
+        let strokeOffset = 700 * bytesPerRow + 240 * 4
+        let strokeAlpha = ptr[strokeOffset + 3]
+        XCTAssertGreaterThan(strokeAlpha, 200, "Scrolled stroke at document y=350 must render opaque pixels without truncation")
+    }
+
+    @MainActor
+    func testDrawingCanvasMoveSelectedStrokesUpdatesDocumentCoordinates() throws {
+        let stroke1 = DrawingStroke(
+            tool: .fountainPen,
+            color: .inkBlack,
+            baseWidth: 3.0,
+            points: [
+                DrawingPoint(x: 20, y: 30, widthFactor: 1.0),
+                DrawingPoint(x: 80, y: 50, widthFactor: 1.0)
+            ]
+        )
+        let stroke2 = DrawingStroke(
+            tool: .pencil,
+            color: .inkRed,
+            baseWidth: 2.2,
+            points: [
+                DrawingPoint(x: 150, y: 120, widthFactor: 1.0),
+                DrawingPoint(x: 190, y: 140, widthFactor: 1.0)
+            ]
+        )
+
+        let canvas = DeskNoteDrawingCanvasNSView(initialFilename: nil, onFilenameChanged: { _ in })
+        canvas.setStrokesForTesting([stroke1, stroke2], selectedIDs: [stroke1.id])
+        canvas.translateSelectedStrokes(dx: 45, dy: 30)
+
+        let updated = canvas.currentStrokesForTesting
+        XCTAssertEqual(updated.count, 2)
+        XCTAssertEqual(updated[0].points[0].x, 65, accuracy: 0.01)
+        XCTAssertEqual(updated[0].points[0].y, 60, accuracy: 0.01)
+        XCTAssertEqual(updated[0].points[1].x, 125, accuracy: 0.01)
+        XCTAssertEqual(updated[0].points[1].y, 80, accuracy: 0.01)
+        XCTAssertEqual(updated[1].points[0].x, 150, accuracy: 0.01)
+        XCTAssertEqual(updated[1].points[0].y, 120, accuracy: 0.01)
+    }
+
+    @MainActor
+    func testStickyMarkdownEditorWrapsChineseTodoWithinRightMarginAcrossResizes() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("DeskNoteResizeWrap-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        setenv("DESKNOTE_STORAGE_PATH", tempDir.appendingPathComponent("notes.json").path, 1)
+        defer { unsetenv("DESKNOTE_STORAGE_PATH") }
+
+        let img = NSImage(size: NSSize(width: 240, height: 320), flipped: false) { rect in
+            NSColor.systemMint.setFill()
+            rect.fill()
+            return true
+        }
+        let imgFilename = try XCTUnwrap(AttachmentManager.saveImage(img))
+
+        let sample = """
+        - [ ] 我觉得还是应该支持更多的样式
+        - [ ] 还是可以更加不一样一些，今天和明天的感觉，纯照片形态也可以，纯画的形态也可以。
+        - [ ] 我觉得还可以更好一些
+        ![image](attachment://\(imgFilename))
+        """
+
+        let store = NoteStore(storageURL: tempDir.appendingPathComponent("notes.json"))
+        let manager = StickyNoteWindowManager(store: store)
+        let note = store.createNote(
+            content: sample,
+            frame: NoteFrame(x: 200, y: 200, width: 360, height: 420),
+            tint: .mint
+        )
+        store.updatePaperStyle(id: note.id, style: .scalloped)
+        store.updatePaperPattern(id: note.id, pattern: .lined)
+        manager.openOrFocusNote(id: note.id, autoFocus: false)
+        let panel = try XCTUnwrap(manager.panel(for: note.id))
+        defer { manager.deleteNote(id: note.id) }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+
+        func findScrollView(in view: NSView) -> NSScrollView? {
+            if let sv = view as? NSScrollView { return sv }
+            for sub in view.subviews {
+                if let found = findScrollView(in: sub) { return found }
+            }
+            return nil
+        }
+
+        let contentView = try XCTUnwrap(panel.contentView)
+        let scrollView = try XCTUnwrap(findScrollView(in: contentView))
+        let textView = try XCTUnwrap(scrollView.documentView as? MarkdownTextView)
+        let layoutManager = try XCTUnwrap(textView.layoutManager)
+        let textContainer = try XCTUnwrap(textView.textContainer)
+
+        for panelWidth in [CGFloat(320), 420, 350, 290] {
+            var frame = panel.frame
+            frame.size.width = panelWidth
+            panel.setFrame(frame, display: true)
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.08))
+            layoutManager.ensureLayout(for: textContainer)
+
+            let paperWidth = panel.visiblePaperRectInWindow.width
+            XCTAssertEqual(scrollView.bounds.width, paperWidth, accuracy: 2.0, "ScrollView width must match paper width")
+
+            let glyphCount = layoutManager.numberOfGlyphs
+            XCTAssertGreaterThan(glyphCount, 0)
+
+            var glyphIndex = 0
+            while glyphIndex < glyphCount {
+                var effectiveRange = NSRange(location: 0, length: 0)
+                let usedRect = layoutManager.lineFragmentUsedRect(forGlyphAt: glyphIndex, effectiveRange: &effectiveRange)
+                let rightEdgeInScrollView = textView.frame.origin.x + textView.textContainerOrigin.x + usedRect.maxX
+                XCTAssertLessThanOrEqual(
+                    rightEdgeInScrollView,
+                    scrollView.bounds.width - 18.0,
+                    "At panelWidth \(panelWidth) (paper=\(paperWidth)): line \(effectiveRange) right edge \(rightEdgeInScrollView) exceeded \(scrollView.bounds.width - 18.0)"
+                )
+                glyphIndex = NSMaxRange(effectiveRange)
+            }
+        }
     }
 
     @MainActor

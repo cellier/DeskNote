@@ -101,10 +101,38 @@ enum NoteCardFormatter {
         return 60
     }
 
+    /// Computes a faithful proportional gallery card height matching the note's real physical paper aspect ratio,
+    /// clamped gracefully to `0.68 ... 1.55` so tall, square, and wide/petite notes interlock naturally in a waterfall grid.
+    static func thumbnailCardHeight(for note: Note, columnWidth: CGFloat) -> CGFloat {
+        let aspectRatio: CGFloat
+        if let frame = note.undockedFrame ?? note.frame {
+            let paperW = max(120, CGFloat(frame.width) - PaperCanvasMetrics.sideInset * 2)
+            let paperH = max(100, CGFloat(frame.height) - PaperCanvasMetrics.topInset - PaperCanvasMetrics.bottomInset)
+            aspectRatio = paperH / paperW
+        } else {
+            let excerpt = bodyExcerpt(from: note.content, maxLines: 5)
+            let hasAttachment = firstAttachmentFilename(in: note.content) != nil
+            let hasDrawing = note.drawingFilename != nil
+            if hasAttachment && excerpt != nil {
+                aspectRatio = 1.24
+            } else if hasAttachment || hasDrawing {
+                aspectRatio = 1.05
+            } else if let excerpt,
+                      excerpt.count > 48 || excerpt.components(separatedBy: .newlines).count >= 3 {
+                aspectRatio = 1.08
+            } else if excerpt != nil {
+                aspectRatio = 0.88
+            } else {
+                aspectRatio = 0.76
+            }
+        }
+        let clampedRatio = min(1.55, max(0.68, aspectRatio))
+        return round(columnWidth * clampedRatio)
+    }
+
     private static func cleanPreviewLine(_ line: String) -> String {
         var text = line
 
-        // Strip raw inline image attachment syntax (`![image](attachment://...)`)
         for match in AttachmentManager.attachmentMatches(in: text).reversed() {
             if let swiftRange = Range(match.range, in: text) {
                 text.removeSubrange(swiftRange)
@@ -113,7 +141,6 @@ enum NoteCardFormatter {
         text = text.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return "" }
 
-        // Strip leading headings, todo checkboxes, bullets, and numbered prefixes
         if let range = text.range(of: #"^#{1,6}\s+"#, options: .regularExpression) {
             text.removeSubrange(range)
         }
@@ -125,7 +152,6 @@ enum NoteCardFormatter {
             text.removeSubrange(range)
         }
 
-        // Simplify inline Markdown wrappers for crisp plain-text readability
         text = replaceMatches(of: markdownLinkRegex, in: text, template: "$1")
         text = replaceMatches(of: inlineCodeRegex, in: text, template: "$1")
         text = replaceMatches(of: boldItalicRegex, in: text, template: "$1")
@@ -146,6 +172,7 @@ enum NoteCardFormatter {
 
 struct NoteRowView: View {
     let note: Note
+    var cardHeight: CGFloat = NoteRowView.defaultCardHeight
     let isConfirmingDelete: Bool
     let onSelect: () -> Void
     let onTogglePin: () -> Void
@@ -157,10 +184,10 @@ struct NoteRowView: View {
     @State private var isHovering = false
     @State private var drawingPreview: NSImage?
 
-    static let cardHeight: CGFloat = 158
-    static let topFastenerHeadroom: CGFloat = 15
+    static let defaultCardHeight: CGFloat = 136
+    static let topFastenerHeadroom: CGFloat = 13
 
-    private let cardCornerRadius: CGFloat = 12
+    private let cardCornerRadius: CGFloat = 10
 
     private var shapeSeed: UInt64 {
         PaperShapeSeed.from(note.id)
@@ -171,7 +198,7 @@ struct NoteRowView: View {
     }
 
     private var bodyExcerpt: String? {
-        NoteCardFormatter.bodyExcerpt(from: note.content, maxLines: 4)
+        NoteCardFormatter.bodyExcerpt(from: note.content, maxLines: cardHeight >= 160 ? 6 : 4)
     }
 
     private var attachmentImage: NSImage? {
@@ -190,47 +217,51 @@ struct NoteRowView: View {
     }
 
     private var primaryInk: Color {
-        Color(nsColor: MarkdownStyler.inkColor)
+        Color(nsColor: MarkdownStyler.resolvedInkColor(prefersLightInk: note.tint.prefersLightInk))
     }
 
     private var secondaryInk: Color {
-        Color(nsColor: MarkdownStyler.secondaryInkColor)
+        Color(nsColor: MarkdownStyler.resolvedSecondaryInkColor(prefersLightInk: note.tint.prefersLightInk))
     }
 
     private var timestampInk: Color {
-        colorScheme == .dark
-            ? Color(red: 0.84, green: 0.81, blue: 0.77).opacity(0.56)
+        (colorScheme == .dark || note.tint.prefersLightInk)
+            ? Color(red: 0.88, green: 0.86, blue: 0.82).opacity(0.62)
             : Color(red: 0.36, green: 0.32, blue: 0.28).opacity(0.58)
     }
 
     private var topContentPadding: CGFloat {
         switch note.paperStyle {
-        case .perforated: 21
-        case .scalloped, .deckle: 18
-        default: 16
+        case .perforated: 18
+        case .scalloped, .deckle, .collage: 15
+        case .stitched: 14
+        default: 13
         }
     }
 
     private var leadingContentPadding: CGFloat {
         switch note.paperStyle {
-        case .looseLeaf: 25
-        case .ticket, .scalloped, .deckle: 14
-        default: 12
+        case .looseLeaf: 22
+        case .spiral: 16
+        case .stitched: 12
+        case .ticket, .scalloped, .deckle, .collage: 11
+        default: 10
         }
     }
 
     private var trailingContentPadding: CGFloat {
         switch note.paperStyle {
-        case .ticket, .scalloped, .deckle: 14
-        default: 12
+        case .stitched: 12
+        case .ticket, .scalloped, .deckle, .collage: 11
+        default: 10
         }
     }
 
     private var bottomContentPadding: CGFloat {
         switch note.paperStyle {
-        case .tornBottom, .deckle, .scalloped: 13
-        case .ticket: 12
-        default: 10
+        case .tornBottom, .deckle, .scalloped, .collage: 11
+        case .stitched, .ticket: 10
+        default: 8
         }
     }
 
@@ -249,18 +280,18 @@ struct NoteRowView: View {
         let stock = note.tint.paperStock(for: colorScheme)
 
         ZStack(alignment: .top) {
-            // 1. Optional peeking second sheet for `.stacked` sticky pad stationery
-            if note.paperStyle == .stacked {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(stock.bottomShade)
+            // 1. Optional peeking second sheet for `.stacked` and `.collage` stationery
+            if note.paperStyle == .stacked || note.paperStyle == .collage {
+                RoundedRectangle(cornerRadius: note.paperStyle == .collage ? 5 : cardCornerRadius, style: .continuous)
+                    .fill(note.paperStyle == .collage ? Color(red: 0.94, green: 0.91, blue: 0.85) : stock.bottomShade)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: note.paperStyle == .collage ? 5 : cardCornerRadius, style: .continuous)
                             .stroke(stock.cutEdgeShade.opacity(dark ? 0.55 : 0.62), lineWidth: 0.6)
                     )
-                    .frame(height: Self.cardHeight)
-                    .rotationEffect(.degrees(2.8), anchor: .center)
-                    .offset(x: 2.5, y: 2.5)
-                    .shadow(color: Color.black.opacity(dark ? 0.34 : 0.10), radius: 2.5, x: 1, y: 2)
+                    .frame(height: cardHeight)
+                    .rotationEffect(.degrees(note.paperStyle == .collage ? -2.8 : 2.8), anchor: .center)
+                    .offset(x: note.paperStyle == .collage ? -2.2 : 2.2, y: 2.2)
+                    .shadow(color: Color.black.opacity(dark ? 0.34 : 0.10), radius: 2.2, x: 1, y: 1.8)
                     .allowsHitTesting(false)
             }
 
@@ -268,7 +299,6 @@ struct NoteRowView: View {
             ZStack(alignment: .bottomTrailing) {
                 Button(action: onSelect) {
                     ZStack(alignment: .topLeading) {
-                        // Paper stock + texture + style details
                         PaperSurfaceView(
                             tint: note.tint,
                             cornerRadius: cardCornerRadius,
@@ -279,7 +309,6 @@ struct NoteRowView: View {
                         )
                         .equatable()
 
-                        // Miniature ruling pattern clipped to the exact stationery silhouette
                         MiniPaperPatternOverlay(
                             tint: note.tint,
                             pattern: note.paperPattern,
@@ -288,7 +317,6 @@ struct NoteRowView: View {
                             shapeSeed: shapeSeed
                         )
 
-                        // Cached PaperKit sketch preview blended naturally onto the paper surface
                         if let sketch = activeDrawingPreview {
                             Image(nsImage: sketch)
                                 .resizable()
@@ -302,10 +330,8 @@ struct NoteRowView: View {
                                 .allowsHitTesting(false)
                         }
 
-                        // Card typography + miniature Polaroid attachment + footer
                         cardContent
 
-                        // Subtle studio sheen on hover
                         if isHovering || isConfirmingDelete {
                             cardShape
                                 .fill(
@@ -318,17 +344,16 @@ struct NoteRowView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: Self.cardHeight)
+                    .frame(height: cardHeight)
                     .clipShape(cardShape, style: clipStyle)
                     .contentShape(cardShape)
                 }
                 .buttonStyle(.plain)
 
-                // Floating Liquid Glass hover / delete-confirm controls
                 if isHovering || isConfirmingDelete {
                     floatingHoverControls
-                        .padding(.trailing, trailingContentPadding - 4)
-                        .padding(.bottom, bottomContentPadding - 3)
+                        .padding(.trailing, max(4, trailingContentPadding - 4))
+                        .padding(.bottom, max(4, bottomContentPadding - 3))
                         .transition(.opacity.combined(with: .scale(scale: 0.90, anchor: .bottomTrailing)))
                 }
             }
@@ -338,15 +363,15 @@ struct NoteRowView: View {
                         ? (isHovering ? 0.46 : 0.30)
                         : (isHovering ? 0.16 : 0.09)
                 ),
-                radius: isHovering ? 9.0 : 4.2,
-                x: isHovering ? 0.8 : 0.4,
-                y: isHovering ? 5.2 : 2.2
+                radius: isHovering ? 8.0 : 3.6,
+                x: isHovering ? 0.7 : 0.35,
+                y: isHovering ? 4.5 : 1.9
             )
             .shadow(
                 color: Color.black.opacity(dark ? 0.24 : 0.06),
-                radius: 1.4,
+                radius: 1.2,
                 x: 0,
-                y: 0.8
+                y: 0.7
             )
 
             // 3. Miniature top fastener straddling the top edge of the card
@@ -355,6 +380,7 @@ struct NoteRowView: View {
                 tint: note.tint,
                 isPinnedOnTop: note.isPinned
             )
+            .scaleEffect(0.84, anchor: .top)
             .allowsHitTesting(false)
         }
         .padding(.top, Self.topFastenerHeadroom)
@@ -376,45 +402,62 @@ struct NoteRowView: View {
     }
 
     private var cardContent: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            // Note title
+        let excerptLineLimit: Int = {
+            if cardHeight >= 170 { return attachmentImage != nil ? 4 : 7 }
+            if cardHeight >= 132 { return attachmentImage != nil ? 3 : 4 }
+            return 2
+        }()
+
+        return VStack(alignment: .leading, spacing: 4) {
             if !isEmptyContent || activeDrawingPreview == nil {
                 Text(note.titleSummary)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(note.fontStyle.swiftUIFont(size: 11.2, weight: .semibold))
                     .foregroundStyle(isEmptyContent ? secondaryInk : primaryInk)
-                    .lineLimit(bodyExcerpt == nil && attachmentImage == nil ? 3 : 2)
-                    .lineSpacing(1.2)
+                    .lineLimit(bodyExcerpt == nil && attachmentImage == nil ? (cardHeight >= 120 ? 3 : 2) : 2)
+                    .lineSpacing(1.1)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            // Body excerpt + optional miniature Polaroid attachment
             if bodyExcerpt != nil || attachmentImage != nil {
-                HStack(alignment: .top, spacing: 7) {
-                    if let excerpt = bodyExcerpt {
+                if let image = attachmentImage, cardHeight >= 148, let excerpt = bodyExcerpt {
+                    VStack(alignment: .leading, spacing: 5) {
                         Text(excerpt)
-                            .font(.system(size: 10.8, weight: .regular))
+                            .font(note.fontStyle.swiftUIFont(size: 9.6, weight: .regular))
                             .foregroundStyle(secondaryInk)
-                            .lineLimit(attachmentImage != nil ? 4 : 5)
-                            .lineSpacing(1.5)
+                            .lineLimit(3)
+                            .lineSpacing(1.3)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        Spacer(minLength: 0)
-                    }
 
-                    if let image = attachmentImage {
-                        MiniPolaroidThumbnail(image: image)
+                        MiniPolaroidThumbnail(image: image, photoWidth: 46, photoHeight: 36)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 5) {
+                        if let excerpt = bodyExcerpt {
+                            Text(excerpt)
+                                .font(note.fontStyle.swiftUIFont(size: 9.6, weight: .regular))
+                                .foregroundStyle(secondaryInk)
+                                .lineLimit(excerptLineLimit)
+                                .lineSpacing(1.3)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            Spacer(minLength: 0)
+                        }
+
+                        if let image = attachmentImage {
+                            MiniPolaroidThumbnail(image: image, photoWidth: 36, photoHeight: 30)
+                        }
                     }
                 }
             }
 
             Spacer(minLength: 0)
 
-            // Bottom metadata row: relative timestamp + subtle desktop-pinned indicator
             HStack(alignment: .center, spacing: 4) {
                 Text(NoteCardFormatter.relativeTimestamp(for: note.updatedAt))
-                    .font(.system(size: 9.8, weight: .regular))
+                    .font(.system(size: 8.8, weight: .regular))
                     .foregroundStyle(timestampInk)
                     .lineLimit(1)
 
@@ -422,7 +465,7 @@ struct NoteRowView: View {
 
                 if note.isPinned && !isHovering && !isConfirmingDelete {
                     Image(systemName: "pin.fill")
-                        .font(.system(size: 9, weight: .medium))
+                        .font(.system(size: 8, weight: .medium))
                         .foregroundStyle(Color.accentColor.opacity(0.82))
                         .help("Pinned to desktop")
                 }
@@ -437,19 +480,19 @@ struct NoteRowView: View {
     }
 
     private var floatingHoverControls: some View {
-        GlassEffectContainer(spacing: 5) {
+        GlassEffectContainer(spacing: 4) {
             if isConfirmingDelete {
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     Button(action: onConfirmDelete) {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 2.5) {
                             Image(systemName: "trash.fill")
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.system(size: 8.5, weight: .semibold))
                             Text("Delete")
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.system(size: 9.5, weight: .semibold))
                         }
                         .foregroundStyle(Color.white)
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
+                        .padding(.horizontal, 7)
+                        .frame(height: 22)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -458,9 +501,9 @@ struct NoteRowView: View {
 
                     Button(action: onCancelDelete) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .font(.system(size: 8.5, weight: .semibold))
                             .foregroundStyle(.primary.opacity(0.82))
-                            .frame(width: 24, height: 24)
+                            .frame(width: 22, height: 22)
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -468,12 +511,12 @@ struct NoteRowView: View {
                     .help("Cancel")
                 }
             } else {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     Button(action: onTogglePin) {
                         Image(systemName: note.isPinned ? "pin.fill" : "pin")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(.system(size: 9.5, weight: .semibold))
                             .foregroundStyle(note.isPinned ? Color.accentColor : .primary.opacity(0.82))
-                            .frame(width: 24, height: 24)
+                            .frame(width: 22, height: 22)
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -482,9 +525,9 @@ struct NoteRowView: View {
 
                     Button(action: onRequestDelete) {
                         Image(systemName: "trash")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.system(size: 9.5, weight: .medium))
                             .foregroundStyle(.primary.opacity(0.82))
-                            .frame(width: 24, height: 24)
+                            .frame(width: 22, height: 22)
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -518,6 +561,8 @@ struct NoteRowView: View {
 
 private struct MiniPolaroidThumbnail: View {
     let image: NSImage
+    var photoWidth: CGFloat = 38
+    var photoHeight: CGFloat = 32
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -528,29 +573,29 @@ private struct MiniPolaroidThumbnail: View {
             Image(nsImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
-                .frame(width: 46, height: 38)
+                .frame(width: photoWidth, height: photoHeight)
                 .clipped()
                 .overlay(
                     Rectangle()
                         .strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5)
                 )
         }
-        .padding(.top, 3)
-        .padding(.horizontal, 3)
-        .padding(.bottom, 7.5)
+        .padding(.top, 2.5)
+        .padding(.horizontal, 2.5)
+        .padding(.bottom, 6)
         .background(
-            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+            RoundedRectangle(cornerRadius: 2.2, style: .continuous)
                 .fill(dark ? Color(red: 0.94, green: 0.93, blue: 0.90) : Color.white)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+            RoundedRectangle(cornerRadius: 2.2, style: .continuous)
                 .strokeBorder(Color.black.opacity(dark ? 0.28 : 0.09), lineWidth: 0.5)
         )
         .shadow(
             color: Color.black.opacity(dark ? 0.36 : 0.14),
-            radius: 2.6,
+            radius: 2.2,
             x: 0.4,
-            y: 1.4
+            y: 1.2
         )
         .rotationEffect(.degrees(-2.6))
         .padding(.top, 1)
@@ -558,7 +603,7 @@ private struct MiniPolaroidThumbnail: View {
     }
 }
 
-// MARK: - Miniature Stationery Fasteners (Push-Pin, Clear Tape, Washi Tape, Paperclip, Binder Clip)
+// MARK: - Miniature Stationery Fasteners (All 9 Fasteners)
 
 private struct MiniFastenerView: View {
     let fastener: NoteFastener
@@ -575,27 +620,32 @@ private struct MiniFastenerView: View {
             miniClearTape
         case .washiTape:
             miniWashiTape
+        case .patternedTape:
+            miniPatternedTape
+        case .cornerTape:
+            miniCornerTape
         case .paperclip:
             miniPaperclip
         case .binderClip:
             miniBinderClip
+        case .bulldogClip:
+            miniBulldogClip
+        case .safetyPin:
+            miniSafetyPin
         }
     }
 
-    // 1. Glossy miniature lacquer/metal push-pin tack straddling the top edge
     private var miniPushPin: some View {
         let pal = tint.pinPalette
         let dark = (colorScheme == .dark)
 
         return ZStack {
-            // Soft cast shadow onto the stationery
             Circle()
                 .fill(Color.black.opacity(dark ? 0.52 : 0.24))
                 .frame(width: 13.5, height: 13.5)
                 .offset(x: 1.2, y: 2.6)
                 .blur(radius: 1.8)
 
-            // Outer metallic collar rim
             Circle()
                 .fill(
                     LinearGradient(
@@ -606,7 +656,6 @@ private struct MiniFastenerView: View {
                 )
                 .frame(width: 13.5, height: 13.5)
 
-            // Domed lacquer / enamel crown
             Circle()
                 .fill(
                     RadialGradient(
@@ -623,7 +672,6 @@ private struct MiniFastenerView: View {
                 )
                 .frame(width: 12.0, height: 12.0)
 
-            // Crisp studio specular catchlight dot
             Ellipse()
                 .fill(Color.white.opacity(0.75))
                 .frame(width: 3.8, height: 2.3)
@@ -633,7 +681,6 @@ private struct MiniFastenerView: View {
         .offset(y: -4.5)
     }
 
-    // 2. Miniature translucent frosted clear tape strip with serrated ends
     private var miniClearTape: some View {
         let dark = (colorScheme == .dark)
         let strip = MiniSerratedTapeShape(teethCount: 4, toothDepth: 1.3)
@@ -679,7 +726,6 @@ private struct MiniFastenerView: View {
         .offset(y: -6.2)
     }
 
-    // 3. Miniature color-harmonized opaque matte washi tape with torn ends
     private var miniWashiTape: some View {
         let dark = (colorScheme == .dark)
         let pal = miniWashiPalette
@@ -757,10 +803,178 @@ private struct MiniFastenerView: View {
             return (Color(red: 0.83, green: 0.77, blue: 0.66), Color(red: 0.71, green: 0.64, blue: 0.53), false)
         case .sand:
             return (Color(red: 0.79, green: 0.44, blue: 0.31), Color(red: 0.65, green: 0.32, blue: 0.21), false)
+        case .charcoal:
+            return (Color(red: 0.85, green: 0.78, blue: 0.64), Color(red: 0.72, green: 0.64, blue: 0.50), true)
+        case .midnight:
+            return (Color(red: 0.82, green: 0.76, blue: 0.60), Color(red: 0.68, green: 0.61, blue: 0.46), true)
+        case .espresso:
+            return (Color(red: 0.88, green: 0.78, blue: 0.64), Color(red: 0.75, green: 0.64, blue: 0.50), false)
+        case .forest:
+            return (Color(red: 0.86, green: 0.80, blue: 0.66), Color(red: 0.72, green: 0.66, blue: 0.52), true)
+        case .burgundy:
+            return (Color(red: 0.90, green: 0.78, blue: 0.72), Color(red: 0.78, green: 0.64, blue: 0.58), true)
+        case .plum:
+            return (Color(red: 0.86, green: 0.78, blue: 0.88), Color(red: 0.73, green: 0.64, blue: 0.76), true)
         }
     }
 
-    // 4. Miniature metallic wire paperclip straddling the top edge
+    private enum MiniPatternMotif {
+        case gingham
+        case polkaDots
+        case daisies
+        case stripes
+        case hearts
+    }
+
+    private var miniPatternedTapeSpec: (bg: Color, accent: Color, secondary: Color, motif: MiniPatternMotif) {
+        switch tint {
+        case .neutral:
+            return (Color(red: 0.98, green: 0.95, blue: 0.91), Color(red: 0.90, green: 0.48, blue: 0.46), Color(red: 0.96, green: 0.80, blue: 0.42), .daisies)
+        case .warm:
+            return (Color(red: 0.99, green: 0.95, blue: 0.86), Color(red: 0.88, green: 0.56, blue: 0.38), Color(red: 0.95, green: 0.78, blue: 0.56), .gingham)
+        case .butter:
+            return (Color(red: 0.99, green: 0.96, blue: 0.85), Color(red: 0.95, green: 0.68, blue: 0.26), Color(red: 0.94, green: 0.48, blue: 0.42), .polkaDots)
+        case .apricot:
+            return (Color(red: 0.99, green: 0.93, blue: 0.89), Color(red: 0.92, green: 0.50, blue: 0.42), Color(red: 0.98, green: 0.78, blue: 0.64), .stripes)
+        case .terracotta:
+            return (Color(red: 0.97, green: 0.93, blue: 0.88), Color(red: 0.82, green: 0.42, blue: 0.34), Color(red: 0.92, green: 0.74, blue: 0.58), .daisies)
+        case .blush:
+            return (Color(red: 0.99, green: 0.92, blue: 0.94), Color(red: 0.91, green: 0.44, blue: 0.55), Color(red: 0.96, green: 0.70, blue: 0.76), .hearts)
+        case .lavender:
+            return (Color(red: 0.95, green: 0.93, blue: 0.99), Color(red: 0.62, green: 0.50, blue: 0.84), Color(red: 0.88, green: 0.72, blue: 0.94), .polkaDots)
+        case .sky:
+            return (Color(red: 0.92, green: 0.96, blue: 0.99), Color(red: 0.42, green: 0.66, blue: 0.88), Color(red: 0.74, green: 0.86, blue: 0.96), .gingham)
+        case .cobalt:
+            return (Color(red: 0.93, green: 0.94, blue: 0.98), Color(red: 0.36, green: 0.48, blue: 0.78), Color(red: 0.86, green: 0.74, blue: 0.42), .stripes)
+        case .mint:
+            return (Color(red: 0.91, green: 0.98, blue: 0.95), Color(red: 0.34, green: 0.72, blue: 0.60), Color(red: 0.96, green: 0.78, blue: 0.46), .daisies)
+        case .sage:
+            return (Color(red: 0.93, green: 0.96, blue: 0.93), Color(red: 0.44, green: 0.65, blue: 0.50), Color(red: 0.82, green: 0.88, blue: 0.76), .gingham)
+        case .sand:
+            return (Color(red: 0.96, green: 0.94, blue: 0.90), Color(red: 0.76, green: 0.52, blue: 0.40), Color(red: 0.90, green: 0.76, blue: 0.62), .polkaDots)
+        case .charcoal:
+            return (Color(red: 0.94, green: 0.91, blue: 0.85), Color(red: 0.76, green: 0.60, blue: 0.34), Color(red: 0.42, green: 0.40, blue: 0.38), .gingham)
+        case .midnight:
+            return (Color(red: 0.90, green: 0.93, blue: 0.98), Color(red: 0.34, green: 0.46, blue: 0.74), Color(red: 0.86, green: 0.72, blue: 0.38), .polkaDots)
+        case .espresso:
+            return (Color(red: 0.95, green: 0.90, blue: 0.84), Color(red: 0.66, green: 0.44, blue: 0.30), Color(red: 0.86, green: 0.68, blue: 0.48), .gingham)
+        case .forest:
+            return (Color(red: 0.92, green: 0.95, blue: 0.91), Color(red: 0.32, green: 0.56, blue: 0.42), Color(red: 0.88, green: 0.74, blue: 0.40), .daisies)
+        case .burgundy:
+            return (Color(red: 0.97, green: 0.91, blue: 0.92), Color(red: 0.76, green: 0.30, blue: 0.38), Color(red: 0.90, green: 0.72, blue: 0.56), .hearts)
+        case .plum:
+            return (Color(red: 0.94, green: 0.91, blue: 0.97), Color(red: 0.58, green: 0.40, blue: 0.76), Color(red: 0.88, green: 0.72, blue: 0.52), .stripes)
+        }
+    }
+
+    private var miniPatternedTape: some View {
+        let dark = (colorScheme == .dark)
+        let spec = miniPatternedTapeSpec
+        let strip = MiniTornWashiShape()
+
+        return ZStack {
+            strip
+                .fill(Color.black.opacity(dark ? 0.34 : 0.13))
+                .frame(width: 48, height: 14)
+                .offset(x: 0.7, y: 1.5)
+                .blur(radius: 1.2)
+
+            ZStack {
+                strip.fill(spec.bg)
+
+                Canvas { context, size in
+                    switch spec.motif {
+                    case .gingham:
+                        let step: CGFloat = 5.5
+                        var x: CGFloat = 0
+                        while x < size.width {
+                            context.fill(Path(CGRect(x: x, y: 0, width: step * 0.5, height: size.height)), with: .color(spec.accent.opacity(0.28)))
+                            x += step
+                        }
+                        var y: CGFloat = 0
+                        while y < size.height {
+                            context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: step * 0.5)), with: .color(spec.accent.opacity(0.28)))
+                            y += step
+                        }
+
+                    case .polkaDots:
+                        let centers: [(CGFloat, CGFloat, Bool)] = [
+                            (7, 4.2, true), (15, 9.8, false), (23, 4.2, true),
+                            (31, 9.8, false), (39, 4.2, true), (43, 10.2, false)
+                        ]
+                        for (cx, cy, primary) in centers {
+                            let r: CGFloat = primary ? 1.8 : 1.5
+                            context.fill(
+                                Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)),
+                                with: .color((primary ? spec.accent : spec.secondary).opacity(0.85))
+                            )
+                        }
+
+                    case .daisies:
+                        for (cx, cy) in [(9.5, 7.0), (24.0, 6.6), (38.5, 7.2)] {
+                            for p in 0..<5 {
+                                let angle = CGFloat(p) * (.pi * 2 / 5) - .pi / 2
+                                let px = cx + cos(angle) * 2.1
+                                let py = cy + sin(angle) * 2.1
+                                context.fill(
+                                    Path(ellipseIn: CGRect(x: px - 1.25, y: py - 1.25, width: 2.5, height: 2.5)),
+                                    with: .color(spec.accent.opacity(0.82))
+                                )
+                            }
+                            context.fill(
+                                Path(ellipseIn: CGRect(x: cx - 1.2, y: cy - 1.2, width: 2.4, height: 2.4)),
+                                with: .color(spec.secondary)
+                            )
+                        }
+
+                    case .stripes:
+                        var path = Path()
+                        var x: CGFloat = -size.height
+                        while x < size.width + size.height {
+                            path.move(to: CGPoint(x: x, y: size.height))
+                            path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                            x += 6.5
+                        }
+                        context.stroke(path, with: .color(spec.accent.opacity(0.46)), lineWidth: 2.2)
+
+                    case .hearts:
+                        for (cx, cy, primary) in [(9.0, 6.8, true), (19.0, 7.4, false), (29.0, 6.6, true), (39.0, 7.4, false)] {
+                            var heart = Path()
+                            heart.move(to: CGPoint(x: cx, y: cy + 2.4))
+                            heart.addCurve(
+                                to: CGPoint(x: cx - 2.6, y: cy - 0.8),
+                                control1: CGPoint(x: cx - 1.6, y: cy + 1.4),
+                                control2: CGPoint(x: cx - 2.8, y: cy + 0.2)
+                            )
+                            heart.addArc(center: CGPoint(x: cx - 1.3, y: cy - 0.8), radius: 1.3, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                            heart.addArc(center: CGPoint(x: cx + 1.3, y: cy - 0.8), radius: 1.3, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                            heart.addCurve(
+                                to: CGPoint(x: cx, y: cy + 2.4),
+                                control1: CGPoint(x: cx + 2.8, y: cy + 0.2),
+                                control2: CGPoint(x: cx + 1.6, y: cy + 1.4)
+                            )
+                            context.fill(heart, with: .color((primary ? spec.accent : spec.secondary).opacity(0.88)))
+                        }
+                    }
+                }
+                .clipShape(strip)
+
+                strip
+                    .stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.45), Color.black.opacity(0.14)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.5
+                    )
+            }
+            .frame(width: 48, height: 14)
+        }
+        .rotationEffect(.degrees(-1.6))
+        .offset(y: -6.8)
+    }
+
     private var miniPaperclip: some View {
         let dark = (colorScheme == .dark)
         let wire: (highlight: Color, mid: Color, shadow: Color) = {
@@ -805,7 +1019,6 @@ private struct MiniFastenerView: View {
         .offset(y: -11.5)
     }
 
-    // 5. Miniature foldback metallic binder clip gripping the top edge
     private var miniBinderClip: some View {
         let dark = (colorScheme == .dark)
         let pal: (jawLight: Color, jawMid: Color, jawDark: Color, wireLight: Color, wireMid: Color) = {
@@ -838,7 +1051,6 @@ private struct MiniFastenerView: View {
         }()
 
         return ZStack(alignment: .top) {
-            // Wire handle above jaw
             MiniBinderHandleShape()
                 .stroke(
                     LinearGradient(
@@ -851,14 +1063,12 @@ private struct MiniFastenerView: View {
                 .frame(width: 15, height: 14)
                 .offset(y: -14.5)
 
-            // Jaw shadow
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(Color.black.opacity(dark ? 0.42 : 0.22))
                 .frame(width: 22, height: 10.5)
                 .offset(x: 0.8, y: -1.5)
                 .blur(radius: 1.4)
 
-            // Trapezoidal folded metal jaw
             ZStack {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(
@@ -887,6 +1097,141 @@ private struct MiniFastenerView: View {
             .frame(width: 22, height: 11.5)
             .offset(y: -3.5)
         }
+    }
+
+    private var miniCornerTape: some View {
+        let dark = (colorScheme == .dark)
+        let strip = MiniSerratedTapeShape(teethCount: 3, toothDepth: 1.0)
+
+        return HStack {
+            strip
+                .fill(Color.white.opacity(dark ? 0.28 : 0.56))
+                .overlay(strip.stroke(Color.white.opacity(dark ? 0.38 : 0.76), lineWidth: 0.5))
+                .frame(width: 28, height: 9.5)
+                .rotationEffect(.degrees(-34))
+                .offset(x: -5, y: 1)
+
+            Spacer(minLength: 0)
+
+            strip
+                .fill(Color.white.opacity(dark ? 0.28 : 0.56))
+                .overlay(strip.stroke(Color.white.opacity(dark ? 0.38 : 0.76), lineWidth: 0.5))
+                .frame(width: 28, height: 9.5)
+                .rotationEffect(.degrees(34))
+                .offset(x: 5, y: 1)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var miniBulldogClip: some View {
+        let dark = (colorScheme == .dark)
+        let pal = tint.pinPalette
+
+        return ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(Color.black.opacity(dark ? 0.45 : 0.22))
+                .frame(width: 26, height: 12)
+                .offset(x: 0.8, y: -1.0)
+                .blur(radius: 1.5)
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [pal.highlight, pal.midtone, pal.deepShadow],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: 15, height: 13)
+
+                Circle()
+                    .fill(Color.black.opacity(dark ? 0.55 : 0.25))
+                    .frame(width: 5.5, height: 5.5)
+                    .offset(y: -1.5)
+            }
+            .offset(y: -13.5)
+
+            RoundedRectangle(cornerRadius: 2.2, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: pal.deepShadow, location: 0.0),
+                            .init(color: pal.highlight, location: 0.35),
+                            .init(color: pal.midtone, location: 0.78),
+                            .init(color: pal.deepShadow, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    Capsule()
+                        .fill(Color.white.opacity(0.32))
+                        .frame(width: 21, height: 1.2)
+                        .offset(y: -2.0)
+                )
+                .frame(width: 26, height: 11.5)
+                .offset(y: -3.5)
+        }
+    }
+
+    private var miniSafetyPin: some View {
+        let dark = (colorScheme == .dark)
+        let metalLight: Color = {
+            switch tint.pinPalette.metalFinish {
+            case .satinBrass: Color(red: 0.96, green: 0.88, blue: 0.62)
+            case .brushedTitanium: Color(red: 0.94, green: 0.96, blue: 0.99)
+            case .roseBronze: Color(red: 0.96, green: 0.82, blue: 0.76)
+            }
+        }()
+        let metalDark: Color = {
+            switch tint.pinPalette.metalFinish {
+            case .satinBrass: Color(red: 0.62, green: 0.48, blue: 0.24)
+            case .brushedTitanium: Color(red: 0.54, green: 0.58, blue: 0.64)
+            case .roseBronze: Color(red: 0.64, green: 0.44, blue: 0.38)
+            }
+        }()
+
+        return ZStack {
+            Capsule()
+                .stroke(
+                    Color.black.opacity(dark ? 0.36 : 0.18),
+                    lineWidth: 1.8
+                )
+                .frame(width: 28, height: 7.5)
+                .offset(x: 0.8, y: 1.4)
+                .blur(radius: 0.9)
+
+            Capsule()
+                .stroke(
+                    LinearGradient(
+                        colors: [metalLight, metalDark, metalLight],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.6
+                )
+                .frame(width: 28, height: 7.5)
+
+            Circle()
+                .stroke(metalLight, lineWidth: 1.4)
+                .frame(width: 5.5, height: 5.5)
+                .offset(x: -13.5)
+
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [metalLight, metalDark],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 7.5, height: 6.5)
+                .offset(x: 12.5)
+        }
+        .rotationEffect(.degrees(-14))
+        .offset(y: -3.0)
     }
 }
 
@@ -1005,8 +1350,6 @@ private struct MiniBinderHandleShape: Shape {
 
 // MARK: - Delicate Miniature Paper Pattern Overlay
 
-/// Delicate miniature pattern hint overlaid on thumbnail cards so each card visually echoes
-/// its stationery style without competing with typography contrast.
 private struct MiniPaperPatternOverlay: View {
     let tint: NoteTint
     let pattern: PaperPattern
@@ -1017,7 +1360,11 @@ private struct MiniPaperPatternOverlay: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var leadingInset: CGFloat {
-        paperStyle == .looseLeaf ? 24 : 8
+        switch paperStyle {
+        case .looseLeaf: 24
+        case .spiral: 15
+        default: 8
+        }
     }
 
     private var topInset: CGFloat {

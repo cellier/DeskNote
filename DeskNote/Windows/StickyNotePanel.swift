@@ -7,10 +7,10 @@ import SwiftUI
 /// push-pin, and docked pull-tab to DeskNote (never clicking through to underlying apps),
 /// while returning `nil` from AppKit `hitTest(_:)` so all in-window events reach SwiftUI & NSTextView.
 private final class WindowServerHitShieldView: NSView {
-    /// Alpha 0.0015 stays >50% above CoreAnimation/SkyLight's ~1/1024 (0.000977) hit-testing cutoff
-    /// while quantizing to alpha 0 in 8-bit compositing (< 0.5/255), eliminating any faint visible
-    /// bounding-box halo around the protruding push-pin or outer shadow margins.
-    private static let shieldColor = CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 0.0015)
+    /// Alpha 0.0018 stays ~84% above CoreAnimation/SkyLight's ~1/1024 (0.000977) hit-testing cutoff
+    /// (even under Display P3 color space conversion) while still quantizing to alpha 0 in 8-bit compositing
+    /// (< 0.5/255), eliminating any faint visible bounding-box halo around the protruding fastener or shadows.
+    private static let shieldColor = CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 0.0018)
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -57,9 +57,9 @@ private final class StickyNoteContentContainerView: NSView {
 }
 
 final class StickyNotePanel: NSPanel {
-    static let resizeOuterBand: CGFloat = 6
-    static let resizeInnerBand: CGFloat = 3
-    static let resizeCornerSpan: CGFloat = 12
+    static let resizeOuterBand: CGFloat = 10
+    static let resizeInnerBand: CGFloat = 8
+    static let resizeCornerSpan: CGFloat = 22
     static let pushPinHitHalfWidth: CGFloat = 20
     static let pushPinCutoutHalfWidth: CGFloat = pushPinHitHalfWidth
     static let pushPinPaperOverlap: CGFloat = 18
@@ -372,6 +372,8 @@ final class StickyNotePanel: NSPanel {
         guard dockedEdge == nil else { return }
         isAnimatingUndock = false
         applyDockedAppearance(nil)
+        displayIfNeeded()
+        CATransaction.flush()
     }
 
     private func applyDockedAppearance(_ edge: DockedEdge?) {
@@ -528,7 +530,9 @@ final class StickyNotePanel: NSPanel {
         guard let visible = mouseScreen?.visibleFrame else { return candidateOrigin }
 
         var constrained = candidateOrigin
-        let maxAllowedOriginY = visible.maxY + PaperCanvasMetrics.topInset - frame.height
+        // Allow dragging the visible paper up to 56pt past visible.maxY during active drag
+        // so intentional top-edge push-to-dock (>= 36pt past visible.maxY) works smoothly.
+        let maxAllowedOriginY = visible.maxY + PaperCanvasMetrics.topInset + 56 - frame.height
         if constrained.y > maxAllowedOriginY {
             constrained.y = maxAllowedOriginY
         }
@@ -794,9 +798,14 @@ final class StickyNotePanel: NSPanel {
     private func updateDragVisualTilt(at mouse: NSPoint) {
         let dx = mouse.x - lastDragMouseX
         lastDragMouseX = mouse.x
-        let rawTarget = max(-1.8, min(1.8, Double(dx) * 0.12))
-        smoothedDragTilt = smoothedDragTilt * 0.72 + rawTarget * 0.28
-        interactionState.dragTiltDegrees = max(-1.8, min(1.8, smoothedDragTilt))
+        // Deadzone tiny sub-2pt micro-jitter so small hand tremor never oscillates the note's rotation.
+        let effectiveDX = abs(dx) < 1.5 ? 0.0 : Double(dx)
+        let rawTarget = max(-1.4, min(1.4, effectiveDX * 0.085))
+        smoothedDragTilt = smoothedDragTilt * 0.84 + rawTarget * 0.16
+        let clamped = max(-1.4, min(1.4, smoothedDragTilt))
+        if abs(interactionState.dragTiltDegrees - clamped) >= 0.06 {
+            interactionState.dragTiltDegrees = clamped
+        }
     }
 
     private func endDragVisualLift(playSettleHaptic: Bool) {
@@ -826,8 +835,12 @@ final class StickyNotePanel: NSPanel {
             y: startOrigin.y + (currentMouse.y - startMouse.y)
         )
         let constrainedOrigin = constrainedDragOrigin(for: candidateOrigin)
+        let alignedOrigin = NSPoint(
+            x: constrainedOrigin.x.rounded(),
+            y: constrainedOrigin.y.rounded()
+        )
         performProgrammaticFrameChange {
-            setFrameOrigin(constrainedOrigin)
+            setFrameOrigin(alignedOrigin)
         }
         NSCursor.closedHand.set()
         isShowingCustomCursor = true
@@ -947,8 +960,12 @@ final class StickyNotePanel: NSPanel {
                         y: currentMouse.y - grabOffset.y
                     )
                     let constrainedOrigin = self.constrainedDragOrigin(for: candidateOrigin)
+                    let alignedOrigin = NSPoint(
+                        x: constrainedOrigin.x.rounded(),
+                        y: constrainedOrigin.y.rounded()
+                    )
                     self.performProgrammaticFrameChange {
-                        self.setFrameOrigin(constrainedOrigin)
+                        self.setFrameOrigin(alignedOrigin)
                     }
                     NSCursor.closedHand.set()
                     self.isShowingCustomCursor = true
@@ -1047,7 +1064,7 @@ final class StickyNotePanel: NSPanel {
         }
 
         // Reserve the bottom-right 42×42pt page-curl corner inside the paper for SwiftUI hover/click tear-off
-        // (outer 6pt / inner 3pt resize rim was already handled above).
+        // (outer 10pt / inner 8pt resize rim was already handled above).
         if windowPoint.x >= paper.maxX - 42 && windowPoint.y <= paper.minY + 42 {
             return .passthrough(shouldActivate: true)
         }

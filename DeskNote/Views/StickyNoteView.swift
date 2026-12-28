@@ -16,6 +16,7 @@ struct StickyNoteView: View {
 
     @State private var isHoveringPaper = false
     @State private var isConfirmingDelete = false
+    @State private var isShowingInspector = false
     @State private var isHoveringDockedTab = false
     @State private var isHoveringPageCurl = false
     @State private var editorScrollOffset: CGFloat = 0
@@ -46,13 +47,16 @@ struct StickyNoteView: View {
         .onChange(of: note?.dockedEdge) { _, newEdge in
             if newEdge != nil {
                 isConfirmingDelete = false
+                isShowingInspector = false
                 isHoveringPaper = false
                 isHoveringPageCurl = false
                 interactionState.isDrawingMode = false
             }
         }
         .onExitCommand {
-            if isConfirmingDelete {
+            if isShowingInspector {
+                isShowingInspector = false
+            } else if isConfirmingDelete {
                 isConfirmingDelete = false
             } else if interactionState.isDrawingMode {
                 interactionState.isDrawingMode = false
@@ -75,7 +79,7 @@ struct StickyNoteView: View {
         // While picked up / dragged, physically lift the fastener into its unpinned state
         let effectivePinnedOnTop = note.isAlwaysOnTop && !isDragging
         let clampedDragTilt = max(-1.8, min(1.8, interactionState.dragTiltDegrees))
-        let totalRotation = max(-3.0, min(3.0, note.restingTiltDegrees + (isDragging ? clampedDragTilt : 0.0)))
+        let totalRotation = max(-3.6, min(3.6, note.restingTiltDegrees + (isDragging ? clampedDragTilt : 0.0)))
         let effectiveTopMargin = paperTopMargin + note.paperStyle.extraTopContentInset
 
         return ZStack(alignment: .top) {
@@ -105,6 +109,10 @@ struct StickyNoteView: View {
                             text: note.content,
                             shouldFocusOnAppear: shouldFocusOnAppear && !isDrawingMode,
                             extraLeadingInset: note.paperStyle.extraLeadingContentInset,
+                            fontStyle: note.fontStyle,
+                            hasDrawing: note.drawingFilename != nil || isDrawingMode,
+                            prefersLightInk: note.tint.prefersLightInk,
+                            isDragging: isDragging,
                             onTextChange: { newText in
                                 store.updateContent(id: noteID, content: newText)
                             },
@@ -125,6 +133,7 @@ struct StickyNoteView: View {
                                 noteID: noteID,
                                 drawingFilename: note.drawingFilename,
                                 clearToken: clearDrawingToken,
+                                scrollOffset: editorScrollOffset,
                                 onDrawingFilenameChanged: { filename in
                                     store.updateDrawingFilename(id: noteID, filename: filename)
                                 }
@@ -133,9 +142,11 @@ struct StickyNoteView: View {
                             GeometryReader { geo in
                                 PaperKitStaticOverlayView(
                                     drawingFilename: drawingFilename,
-                                    canvasSize: geo.size
+                                    canvasSize: geo.size,
+                                    scrollOffset: editorScrollOffset
                                 )
                             }
+                            .clipped()
                             .allowsHitTesting(false)
                         }
                     }
@@ -158,17 +169,24 @@ struct StickyNoteView: View {
 
                 // Subtle Liquid Glass confirmation toast when "Copy as Image" succeeds
                 if showCopiedImageToast {
-                    VStack {
+                    VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        Label("Copied image", systemImage: "checkmark.circle.fill")
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 6)
-                            .glassEffect(.regular, in: .capsule)
-                            .padding(.bottom, 14)
+                        HStack(alignment: .center, spacing: 6) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.green)
+                            Text("Copied Image")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.primary)
+                        }
+                        .padding(.horizontal, 13)
+                        .frame(height: 28)
+                        .fixedSize()
+                        .glassEffect(.regular, in: .capsule)
+                        .padding(.bottom, 16)
                     }
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
                     .allowsHitTesting(false)
                 }
             }
@@ -210,14 +228,17 @@ struct StickyNoteView: View {
         // Real-world subtle resting tilt combined smoothly with pick-up drag animation.
         .scaleEffect(isDragging ? 1.028 : 1.0, anchor: UnitPoint(x: 0.5, y: 0.25))
         .rotationEffect(.degrees(totalRotation), anchor: UnitPoint(x: 0.5, y: 0.18))
-        .animation(.spring(response: 0.26, dampingFraction: 0.70), value: isDragging)
-        .animation(.interactiveSpring(response: 0.16, dampingFraction: 0.80), value: clampedDragTilt)
+        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isDragging)
+        .animation(.interactiveSpring(response: 0.24, dampingFraction: 0.86), value: clampedDragTilt)
     }
 
     // MARK: - Pixel-Identical 24×24pt Top-Right Liquid Glass Controls
 
     private func paperHoverControlsBar(for note: Note) -> some View {
         let isDrawingMode = interactionState.isDrawingMode
+        let iconForeground: Color = note.tint.prefersLightInk
+            ? Color.white.opacity(0.86)
+            : Color.primary.opacity(0.76)
 
         return HStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -225,15 +246,18 @@ struct StickyNoteView: View {
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
                     if isConfirmingDelete {
-                        Button("Delete note", role: .destructive) {
+                        Button(role: .destructive) {
                             isConfirmingDelete = false
                             onDelete()
+                        } label: {
+                            Text("Delete note")
+                                .font(.system(size: 11, weight: .medium))
+                                .padding(.horizontal, 10)
+                                .frame(height: 24, alignment: .center)
+                                .contentShape(Capsule())
                         }
-                        .buttonStyle(.borderless)
-                        .font(.system(size: 11, weight: .medium))
+                        .buttonStyle(.plain)
                         .foregroundStyle(.red)
-                        .padding(.horizontal, 9)
-                        .frame(height: 24)
                         .glassEffect(.regular.interactive(), in: .capsule)
 
                         Button {
@@ -245,30 +269,36 @@ struct StickyNoteView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.primary.opacity(0.76))
+                        .foregroundStyle(iconForeground)
                         .help("Cancel")
                         .glassEffect(.regular.interactive(), in: .circle)
                     } else if isDrawingMode {
                         if note.drawingFilename != nil {
-                            Button("Clear") {
+                            Button {
                                 clearDrawingToken += 1
+                            } label: {
+                                Text("Clear")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 24, alignment: .center)
+                                    .contentShape(Capsule())
                             }
-                            .buttonStyle(.borderless)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 9)
-                            .frame(height: 24)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(iconForeground)
                             .glassEffect(.regular.interactive(), in: .capsule)
                         }
 
-                        Button("Done") {
+                        Button {
                             interactionState.isDrawingMode = false
+                        } label: {
+                            Text("Done")
+                                .font(.system(size: 11, weight: .semibold))
+                                .padding(.horizontal, 10)
+                                .frame(height: 24, alignment: .center)
+                                .contentShape(Capsule())
                         }
-                        .buttonStyle(.borderless)
-                        .font(.system(size: 11, weight: .semibold))
+                        .buttonStyle(.plain)
                         .foregroundStyle(Color.accentColor)
-                        .padding(.horizontal, 10)
-                        .frame(height: 24)
                         .glassEffect(.regular.interactive(), in: .capsule)
                     } else {
                         Button {
@@ -280,14 +310,25 @@ struct StickyNoteView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(note.drawingFilename != nil ? Color.accentColor : .primary.opacity(0.76))
+                        .foregroundStyle(note.drawingFilename != nil ? Color.accentColor : iconForeground)
                         .help("Sketch on note")
                         .glassEffect(.regular.interactive(), in: .circle)
 
                         Button {
-                            AppearanceMenuPresenter.present(
-                                for: note,
-                                isDrawingMode: isDrawingMode,
+                            isShowingInspector.toggle()
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .frame(width: 24, height: 24)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(isShowingInspector ? Color.accentColor : iconForeground)
+                        .help("Appearance and actions")
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .popover(isPresented: $isShowingInspector, arrowEdge: .trailing) {
+                            NoteAppearanceInspectorView(
+                                note: note,
                                 onChangeTint: onChangeTint,
                                 onChangePaperStyle: { style in
                                     store.updatePaperStyle(id: noteID, style: style)
@@ -298,27 +339,27 @@ struct StickyNoteView: View {
                                 onChangeFastener: { fastener in
                                     store.updateFastener(id: noteID, fastener: fastener)
                                 },
-                                onToggleDrawingMode: {
-                                    interactionState.isDrawingMode.toggle()
+                                onChangeFontStyle: { fontStyle in
+                                    store.updateFontStyle(id: noteID, fontStyle: fontStyle)
+                                },
+                                onEnterDrawingMode: {
+                                    isShowingInspector = false
+                                    interactionState.isDrawingMode = true
                                 },
                                 onCopyAsImage: {
+                                    isShowingInspector = false
                                     triggerCopyAsImage()
                                 },
-                                onCreateNew: onCreateNew,
+                                onCreateNew: {
+                                    isShowingInspector = false
+                                    onCreateNew()
+                                },
                                 onRequestDelete: {
+                                    isShowingInspector = false
                                     isConfirmingDelete = true
                                 }
                             )
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 10.5, weight: .medium))
-                                .frame(width: 24, height: 24)
-                                .contentShape(Circle())
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.primary.opacity(0.76))
-                        .help("Appearance and actions")
-                        .glassEffect(.regular.interactive(), in: .circle)
 
                         Button(action: onHide) {
                             Image(systemName: "xmark")
@@ -327,7 +368,7 @@ struct StickyNoteView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.primary.opacity(0.76))
+                        .foregroundStyle(iconForeground)
                         .help("Hide from desktop")
                         .glassEffect(.regular.interactive(), in: .circle)
                     }
@@ -335,8 +376,8 @@ struct StickyNoteView: View {
             }
             .padding(.top, 7)
             .padding(.trailing, 8)
-            .opacity(isHoveringPaper || isConfirmingDelete || isDrawingMode ? 1 : 0)
-            .allowsHitTesting(isHoveringPaper || isConfirmingDelete || isDrawingMode)
+            .opacity(isHoveringPaper || isConfirmingDelete || isDrawingMode || isShowingInspector ? 1 : 0)
+            .allowsHitTesting(isHoveringPaper || isConfirmingDelete || isDrawingMode || isShowingInspector)
         }
     }
 
@@ -554,7 +595,7 @@ private struct PageCurlTearOffCorner: View {
                 PageCurlCornerVisual(
                     progress: curlProgress,
                     stock: tint.paperStock(for: colorScheme),
-                    dark: colorScheme == .dark
+                    dark: colorScheme == .dark || tint.prefersLightInk
                 )
                 .frame(width: 42, height: 42, alignment: .bottomTrailing)
                 .allowsHitTesting(false)
@@ -726,191 +767,901 @@ private struct PageCurlUnderneathShape: Shape {
     }
 }
 
-// MARK: - Native AppKit Appearance & Actions NSMenu Presenter
+// MARK: - Visual Liquid Glass Note Appearance Inspector Popover
 
-@MainActor
-private final class MenuClosureTarget: NSObject {
-    let action: () -> Void
+private struct NoteAppearanceInspectorView: View {
+    let note: Note
+    let onChangeTint: (NoteTint) -> Void
+    let onChangePaperStyle: (PaperStyle) -> Void
+    let onChangePattern: (PaperPattern) -> Void
+    let onChangeFastener: (NoteFastener) -> Void
+    let onChangeFontStyle: (NoteFontStyle) -> Void
+    let onEnterDrawingMode: () -> Void
+    let onCopyAsImage: () -> Void
+    let onCreateNew: () -> Void
+    let onRequestDelete: () -> Void
 
-    init(_ action: @escaping () -> Void) {
-        self.action = action
+    @State private var hoveredTint: NoteTint?
+    @State private var hoveredFastener: NoteFastener?
+    @State private var hoveredStyle: PaperStyle?
+    @State private var hoveredPattern: PaperPattern?
+    @State private var hoveredFontStyle: NoteFontStyle?
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let colorColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 6)
+    private let fastenerColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
+    private let styleColumns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 4)
+
+    var body: some View {
+        let shapeSeed = PaperShapeSeed.from(note.id)
+
+        VStack(alignment: .leading, spacing: 13) {
+            // 1. Color (2×6 tactile archival swatches)
+            VStack(alignment: .leading, spacing: 7) {
+                sectionHeader("Color", value: (hoveredTint ?? note.tint).displayName)
+                LazyVGrid(columns: colorColumns, spacing: 8) {
+                    ForEach(NoteTint.allCases) { tint in
+                        InspectorColorSwatch(
+                            tint: tint,
+                            isSelected: note.tint == tint,
+                            isHovered: hoveredTint == tint
+                        ) {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                            onChangeTint(tint)
+                        }
+                        .onHover { hovering in
+                            withAnimation(.easeInOut(duration: 0.14)) {
+                                hoveredTint = hovering ? tint : (hoveredTint == tint ? nil : hoveredTint)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Fastener (2×3 visual hardware tiles harmonized to current tint)
+            VStack(alignment: .leading, spacing: 7) {
+                sectionHeader("Fastener", value: (hoveredFastener ?? note.fastener).displayName)
+                LazyVGrid(columns: fastenerColumns, spacing: 6) {
+                    ForEach(NoteFastener.allCases) { fastener in
+                        InspectorFastenerTile(
+                            fastener: fastener,
+                            tint: note.tint,
+                            isSelected: note.fastener == fastener,
+                            isHovered: hoveredFastener == fastener
+                        ) {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                            onChangeFastener(fastener)
+                        }
+                        .onHover { hovering in
+                            withAnimation(.easeInOut(duration: 0.14)) {
+                                hoveredFastener = hovering ? fastener : (hoveredFastener == fastener ? nil : hoveredFastener)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Paper Style (4×3 miniature real-silhouette stationery cards in current tint)
+            VStack(alignment: .leading, spacing: 7) {
+                sectionHeader("Paper Style", value: (hoveredStyle ?? note.paperStyle).displayName)
+                LazyVGrid(columns: styleColumns, spacing: 7) {
+                    ForEach(PaperStyle.allCases) { style in
+                        InspectorPaperStyleTile(
+                            style: style,
+                            tint: note.tint,
+                            seed: shapeSeed,
+                            isSelected: note.paperStyle == style,
+                            isHovered: hoveredStyle == style
+                        ) {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                            onChangePaperStyle(style)
+                        }
+                        .onHover { hovering in
+                            withAnimation(.easeInOut(duration: 0.14)) {
+                                hoveredStyle = hovering ? style : (hoveredStyle == style ? nil : hoveredStyle)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Pattern (1×7 miniature stationery ruling previews)
+            VStack(alignment: .leading, spacing: 7) {
+                sectionHeader("Pattern", value: (hoveredPattern ?? note.paperPattern).displayName)
+                HStack(spacing: 6) {
+                    ForEach(PaperPattern.allCases) { pattern in
+                        InspectorPatternTile(
+                            pattern: pattern,
+                            tint: note.tint,
+                            isSelected: note.paperPattern == pattern,
+                            isHovered: hoveredPattern == pattern
+                        ) {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                            onChangePattern(pattern)
+                        }
+                        .onHover { hovering in
+                            withAnimation(.easeInOut(duration: 0.14)) {
+                                hoveredPattern = hovering ? pattern : (hoveredPattern == pattern ? nil : hoveredPattern)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Font (1×5 visual typography tiles showing both Latin & CJK character feel)
+            VStack(alignment: .leading, spacing: 7) {
+                sectionHeader("Font", value: (hoveredFontStyle ?? note.fontStyle).displayName)
+                HStack(spacing: 6) {
+                    ForEach(NoteFontStyle.allCases) { fontStyle in
+                        InspectorFontTile(
+                            fontStyle: fontStyle,
+                            isSelected: note.fontStyle == fontStyle,
+                            isHovered: hoveredFontStyle == fontStyle
+                        ) {
+                            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                            onChangeFontStyle(fontStyle)
+                        }
+                        .onHover { hovering in
+                            withAnimation(.easeInOut(duration: 0.14)) {
+                                hoveredFontStyle = hovering ? fontStyle : (hoveredFontStyle == fontStyle ? nil : hoveredFontStyle)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Divider()
+                .opacity(0.45)
+
+            // 6. Actions Footer (100% SF Symbols)
+            HStack(spacing: 6) {
+                InspectorActionButton(
+                    title: "Sketch",
+                    systemImage: "pencil.tip",
+                    isDestructive: false,
+                    helpText: "Sketch on note",
+                    action: onEnterDrawingMode
+                )
+
+                InspectorActionButton(
+                    title: "Copy",
+                    systemImage: "photo.on.rectangle",
+                    isDestructive: false,
+                    helpText: "Copy as Image",
+                    action: onCopyAsImage
+                )
+
+                InspectorActionButton(
+                    title: "New",
+                    systemImage: "square.and.pencil",
+                    isDestructive: false,
+                    helpText: "New note",
+                    action: onCreateNew
+                )
+
+                InspectorActionButton(
+                    title: "Delete",
+                    systemImage: "trash",
+                    isDestructive: true,
+                    helpText: "Delete note",
+                    action: onRequestDelete
+                )
+            }
+        }
+        .padding(14)
+        .frame(width: 286)
     }
 
-    @objc func invoke(_ sender: Any?) {
-        action()
+    private func sectionHeader(_ title: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title.uppercased())
+                .font(.system(size: 10, weight: .semibold))
+                .tracking(0.55)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 4)
+            Text(value)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.primary.opacity(0.74))
+                .lineLimit(1)
+        }
     }
 }
 
-@MainActor
-private enum AppearanceMenuPresenter {
-    private static var activeTargets: [MenuClosureTarget] = []
+private struct InspectorColorSwatch: View {
+    let tint: NoteTint
+    let isSelected: Bool
+    let isHovered: Bool
+    let action: () -> Void
 
-    static func present(
-        for note: Note,
-        isDrawingMode: Bool,
-        onChangeTint: @escaping (NoteTint) -> Void,
-        onChangePaperStyle: @escaping (PaperStyle) -> Void,
-        onChangePattern: @escaping (PaperPattern) -> Void,
-        onChangeFastener: @escaping (NoteFastener) -> Void,
-        onToggleDrawingMode: @escaping () -> Void,
-        onCopyAsImage: @escaping () -> Void,
-        onCreateNew: @escaping () -> Void,
-        onRequestDelete: @escaping () -> Void
-    ) {
-        activeTargets.removeAll()
-        let menu = NSMenu(title: "")
-        menu.autoenablesItems = false
+    @Environment(\.colorScheme) private var colorScheme
 
-        // 1. Color submenu (12 curated archival stationery tones)
-        let colorParent = NSMenuItem(title: "Color", action: nil, keyEquivalent: "")
-        let colorSubmenu = NSMenu(title: "Color")
-        for tint in NoteTint.allCases {
-            let target = MenuClosureTarget { onChangeTint(tint) }
-            activeTargets.append(target)
-            let item = NSMenuItem(title: tint.displayName, action: #selector(MenuClosureTarget.invoke(_:)), keyEquivalent: "")
-            item.target = target
-            item.state = (note.tint == tint) ? .on : .off
-            item.image = makeSwatchImage(color: tint.swatchNSColor)
-            colorSubmenu.addItem(item)
-        }
-        colorParent.submenu = colorSubmenu
-        menu.addItem(colorParent)
+    var body: some View {
+        let stock = tint.paperStock(for: colorScheme)
+        let dark = (colorScheme == .dark)
 
-        // 2. Paper Style submenu (12 tactile paper shapes, edge cuts, and textures)
-        let styleParent = NSMenuItem(title: "Paper Style", action: nil, keyEquivalent: "")
-        let styleSubmenu = NSMenu(title: "Paper Style")
-        for style in PaperStyle.allCases {
-            let target = MenuClosureTarget { onChangePaperStyle(style) }
-            activeTargets.append(target)
-            let item = NSMenuItem(title: style.displayName, action: #selector(MenuClosureTarget.invoke(_:)), keyEquivalent: "")
-            item.target = target
-            item.state = (note.paperStyle == style) ? .on : .off
-            if let symbol = NSImage(systemSymbolName: style.symbolName, accessibilityDescription: style.displayName) {
-                symbol.isTemplate = true
-                item.image = symbol
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [stock.topLight, stock.bodyMid, stock.bottomShade],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 24, height: 24)
+                    .overlay(
+                        Circle()
+                            .stroke(
+                                dark ? Color.white.opacity(0.22) : stock.cutEdgeShade.opacity(0.75),
+                                lineWidth: 0.75
+                            )
+                    )
+                    .shadow(color: Color.black.opacity(dark ? 0.35 : 0.08), radius: 1.5, y: 0.8)
+
+                if isSelected {
+                    Circle()
+                        .stroke(Color.accentColor, lineWidth: 1.8)
+                        .frame(width: 29, height: 29)
+                }
             }
-            styleSubmenu.addItem(item)
+            .frame(width: 31, height: 31)
+            .scaleEffect(isHovered ? 1.09 : 1.0)
+            .contentShape(Circle())
         }
-        styleParent.submenu = styleSubmenu
-        menu.addItem(styleParent)
+        .buttonStyle(.plain)
+        .help(tint.displayName)
+        .accessibilityLabel(tint.displayName)
+    }
+}
 
-        // 3. Pattern submenu (7 scroll-locked stationery rulings)
-        let paperParent = NSMenuItem(title: "Pattern", action: nil, keyEquivalent: "")
-        let paperSubmenu = NSMenu(title: "Pattern")
-        for pattern in PaperPattern.allCases {
-            let target = MenuClosureTarget { onChangePattern(pattern) }
-            activeTargets.append(target)
-            let item = NSMenuItem(title: pattern.displayName, action: #selector(MenuClosureTarget.invoke(_:)), keyEquivalent: "")
-            item.target = target
-            item.state = (note.paperPattern == pattern) ? .on : .off
-            if let symbol = NSImage(systemSymbolName: pattern.symbolName, accessibilityDescription: pattern.displayName) {
-                symbol.isTemplate = true
-                item.image = symbol
+private struct InspectorFastenerTile: View {
+    let fastener: NoteFastener
+    let tint: NoteTint
+    let isSelected: Bool
+    let isHovered: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = (colorScheme == .dark)
+        let stock = tint.paperStock(for: colorScheme)
+
+        Button(action: action) {
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? Color.accentColor.opacity(dark ? 0.22 : 0.12)
+                            : Color.primary.opacity(isHovered ? (dark ? 0.11 : 0.065) : (dark ? 0.06 : 0.035))
+                    )
+
+                // Miniature paper top-edge silhouette inside tile so fastener attachment is immediately legible
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 4,
+                    bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 0,
+                    topTrailingRadius: 4,
+                    style: .continuous
+                )
+                .fill(
+                    LinearGradient(
+                        colors: [stock.topLight, stock.bottomShade],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay(
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: 4,
+                        bottomLeadingRadius: 0,
+                        bottomTrailingRadius: 0,
+                        topTrailingRadius: 4,
+                        style: .continuous
+                    )
+                    .stroke(stock.cutEdgeShade.opacity(dark ? 0.55 : 0.65), lineWidth: 0.5)
+                )
+                .frame(width: 34, height: 17)
+                .clipped()
+
+                // Miniature physical fastener artwork straddling the tiny paper top edge
+                InspectorFastenerArtwork(fastener: fastener, tint: tint)
+                    .frame(width: 44, height: 34)
             }
-            paperSubmenu.addItem(item)
+            .frame(maxWidth: .infinity)
+            .frame(height: 36)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(
+                        isSelected
+                            ? Color.accentColor
+                            : Color.primary.opacity(isHovered ? 0.22 : 0.10),
+                        lineWidth: isSelected ? 1.6 : 0.75
+                    )
+            )
+            .scaleEffect(isHovered ? 1.03 : 1.0)
         }
-        paperParent.submenu = paperSubmenu
-        menu.addItem(paperParent)
+        .buttonStyle(.plain)
+        .help(fastener.displayName)
+        .accessibilityLabel(fastener.displayName)
+    }
+}
 
-        // 4. Fastener submenu (Push-Pin, Clear Tape, Washi Tape, Paperclip, Binder Clip)
-        let fastenerParent = NSMenuItem(title: "Fastener", action: nil, keyEquivalent: "")
-        let fastenerSubmenu = NSMenu(title: "Fastener")
-        for fastener in NoteFastener.allCases {
-            let target = MenuClosureTarget { onChangeFastener(fastener) }
-            activeTargets.append(target)
-            let item = NSMenuItem(title: fastener.displayName, action: #selector(MenuClosureTarget.invoke(_:)), keyEquivalent: "")
-            item.target = target
-            item.state = (note.fastener == fastener) ? .on : .off
-            if let symbol = NSImage(systemSymbolName: fastener.symbolName, accessibilityDescription: fastener.displayName) {
-                symbol.isTemplate = true
-                item.image = symbol
-            }
-            fastenerSubmenu.addItem(item)
-        }
-        fastenerParent.submenu = fastenerSubmenu
-        menu.addItem(fastenerParent)
+private struct InspectorFastenerArtwork: View {
+    let fastener: NoteFastener
+    let tint: NoteTint
 
-        menu.addItem(.separator())
+    @Environment(\.colorScheme) private var colorScheme
 
-        // 5. Sketch / Draw (PaperKit)
-        let drawTarget = MenuClosureTarget { onToggleDrawingMode() }
-        activeTargets.append(drawTarget)
-        let drawItem = NSMenuItem(
-            title: isDrawingMode ? "Finish Sketch" : "Sketch / Draw",
-            action: #selector(MenuClosureTarget.invoke(_:)),
-            keyEquivalent: ""
-        )
-        drawItem.target = drawTarget
-        if let symbol = NSImage(systemSymbolName: "pencil.tip", accessibilityDescription: "Sketch") {
-            symbol.isTemplate = true
-            drawItem.image = symbol
-        }
-        menu.addItem(drawItem)
-
-        // 6. Copy as Image
-        let copyImageTarget = MenuClosureTarget { onCopyAsImage() }
-        activeTargets.append(copyImageTarget)
-        let copyImageItem = NSMenuItem(
-            title: "Copy as Image",
-            action: #selector(MenuClosureTarget.invoke(_:)),
-            keyEquivalent: ""
-        )
-        copyImageItem.target = copyImageTarget
-        if let symbol = NSImage(systemSymbolName: "photo.on.rectangle", accessibilityDescription: "Copy as Image") {
-            symbol.isTemplate = true
-            copyImageItem.image = symbol
-        }
-        menu.addItem(copyImageItem)
-
-        menu.addItem(.separator())
-
-        // 7. New note
-        let newTarget = MenuClosureTarget { onCreateNew() }
-        activeTargets.append(newTarget)
-        let newItem = NSMenuItem(title: "New note", action: #selector(MenuClosureTarget.invoke(_:)), keyEquivalent: "")
-        newItem.target = newTarget
-        if let symbol = NSImage(systemSymbolName: "square.and.pencil", accessibilityDescription: "New note") {
-            symbol.isTemplate = true
-            newItem.image = symbol
-        }
-        menu.addItem(newItem)
-
-        // 8. Delete note
-        let deleteTarget = MenuClosureTarget { onRequestDelete() }
-        activeTargets.append(deleteTarget)
-        let deleteItem = NSMenuItem(title: "Delete note", action: #selector(MenuClosureTarget.invoke(_:)), keyEquivalent: "")
-        deleteItem.target = deleteTarget
-        if let symbol = NSImage(systemSymbolName: "trash", accessibilityDescription: "Delete note") {
-            symbol.isTemplate = true
-            deleteItem.image = symbol
-        }
-        menu.addItem(deleteItem)
-
-        if let event = NSApp.currentEvent,
-           let window = event.window,
-           let contentView = window.contentView {
-            let clickInView = contentView.convert(event.locationInWindow, from: nil)
-            let anchor = NSPoint(x: clickInView.x - 10, y: clickInView.y - 14)
-            menu.popUp(positioning: nil, at: anchor, in: contentView)
-        } else {
-            let screenMouse = NSEvent.mouseLocation
-            menu.popUp(positioning: nil, at: NSPoint(x: screenMouse.x, y: screenMouse.y - 14), in: nil)
+    private var metalColors: (light: Color, mid: Color, dark: Color) {
+        switch tint.pinPalette.metalFinish {
+        case .satinBrass:
+            return (Color(red: 0.96, green: 0.88, blue: 0.64), Color(red: 0.78, green: 0.64, blue: 0.36), Color(red: 0.48, green: 0.36, blue: 0.16))
+        case .brushedTitanium:
+            return (Color(red: 0.95, green: 0.96, blue: 0.99), Color(red: 0.72, green: 0.75, blue: 0.80), Color(red: 0.36, green: 0.39, blue: 0.44))
+        case .roseBronze:
+            return (Color(red: 0.96, green: 0.83, blue: 0.78), Color(red: 0.78, green: 0.56, blue: 0.50), Color(red: 0.48, green: 0.31, blue: 0.27))
         }
     }
 
-    private static func makeSwatchImage(color: NSColor) -> NSImage {
-        let size = NSSize(width: 12, height: 12)
-        let image = NSImage(size: size, flipped: false) { rect in
-            let insetRect = rect.insetBy(dx: 1.0, dy: 1.0)
-            let path = NSBezierPath(ovalIn: insetRect)
-            color.setFill()
-            path.fill()
-            NSColor.labelColor.withAlphaComponent(0.18).setStroke()
-            path.lineWidth = 0.75
-            path.stroke()
-            return true
+    private var washiColor: Color {
+        switch tint {
+        case .neutral: Color(red: 0.86, green: 0.38, blue: 0.23)
+        case .warm: Color(red: 0.84, green: 0.67, blue: 0.44)
+        case .butter: Color(red: 0.91, green: 0.45, blue: 0.35)
+        case .apricot: Color(red: 0.85, green: 0.32, blue: 0.30)
+        case .terracotta: Color(red: 0.90, green: 0.84, blue: 0.74)
+        case .blush: Color(red: 0.89, green: 0.28, blue: 0.32)
+        case .lavender: Color(red: 0.93, green: 0.90, blue: 0.83)
+        case .sky: Color(red: 0.35, green: 0.52, blue: 0.69)
+        case .cobalt: Color(red: 0.89, green: 0.84, blue: 0.73)
+        case .mint: Color(red: 0.34, green: 0.60, blue: 0.52)
+        case .sage: Color(red: 0.83, green: 0.77, blue: 0.66)
+        case .sand: Color(red: 0.79, green: 0.44, blue: 0.31)
+        case .charcoal: Color(red: 0.88, green: 0.78, blue: 0.54)
+        case .midnight: Color(red: 0.78, green: 0.84, blue: 0.94)
+        case .espresso: Color(red: 0.90, green: 0.76, blue: 0.60)
+        case .forest: Color(red: 0.86, green: 0.80, blue: 0.64)
+        case .burgundy: Color(red: 0.92, green: 0.78, blue: 0.74)
+        case .plum: Color(red: 0.86, green: 0.80, blue: 0.94)
         }
-        image.isTemplate = false
-        return image
+    }
+
+    var body: some View {
+        let dark = (colorScheme == .dark)
+        let pin = tint.pinPalette
+        let metal = metalColors
+
+        switch fastener {
+        case .pin:
+            ZStack {
+                Ellipse()
+                    .fill(Color.black.opacity(dark ? 0.42 : 0.18))
+                    .frame(width: 11, height: 6)
+                    .offset(x: 2.2, y: 4.0)
+                    .blur(radius: 1.4)
+
+                // Metal stem & base flange
+                Capsule()
+                    .fill(LinearGradient(colors: [metal.light, metal.mid, metal.dark], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 4.5, height: 9)
+                    .offset(y: -1.5)
+
+                // Domed lacquer crown
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [pin.softboxTint, pin.highlight, pin.midtone, pin.deepShadow],
+                            center: UnitPoint(x: 0.32, y: 0.28),
+                            startRadius: 0.5,
+                            endRadius: 6.5
+                        )
+                    )
+                    .frame(width: 11, height: 11)
+                    .overlay(Circle().stroke(Color.white.opacity(0.42), lineWidth: 0.5))
+                    .offset(y: -5.5)
+            }
+            .offset(y: 1.5)
+
+        case .clearTape:
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(dark ? 0.34 : 0.66),
+                            Color(red: 0.95, green: 0.94, blue: 0.88).opacity(dark ? 0.22 : 0.46),
+                            Color.white.opacity(dark ? 0.32 : 0.62)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .stroke(Color.white.opacity(dark ? 0.45 : 0.85), lineWidth: 0.6)
+                )
+                .frame(width: 26, height: 9.5)
+                .rotationEffect(.degrees(-5))
+                .shadow(color: Color.black.opacity(dark ? 0.28 : 0.10), radius: 1.2, y: 1.0)
+                .offset(y: -0.5)
+
+        case .washiTape:
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(washiColor)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .stroke(Color.white.opacity(0.28), lineWidth: 0.5)
+                )
+                .frame(width: 28, height: 10)
+                .rotationEffect(.degrees(-4))
+                .shadow(color: Color.black.opacity(dark ? 0.32 : 0.14), radius: 1.3, y: 1.1)
+                .offset(y: -0.5)
+
+        case .patternedTape:
+            ZStack {
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(Color(red: 0.98, green: 0.95, blue: 0.92))
+                Canvas { context, size in
+                    let step: CGFloat = 4.5
+                    var x: CGFloat = 0
+                    var c = 0
+                    while x < size.width {
+                        if c % 2 == 0 {
+                            context.fill(Path(CGRect(x: x, y: 0, width: step, height: size.height)), with: .color(washiColor.opacity(0.32)))
+                        }
+                        x += step
+                        c += 1
+                    }
+                    context.fill(Path(CGRect(x: 0, y: 2.5, width: size.width, height: 4.5)), with: .color(washiColor.opacity(0.28)))
+                    for px in [7.0, 14.0, 21.0] {
+                        context.fill(Path(ellipseIn: CGRect(x: px - 1.2, y: 3.8, width: 2.4, height: 2.4)), with: .color(Color(red: 0.94, green: 0.74, blue: 0.28)))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 1.5, style: .continuous))
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .stroke(Color.white.opacity(0.45), lineWidth: 0.5)
+            }
+            .frame(width: 28, height: 10)
+            .rotationEffect(.degrees(-4))
+            .shadow(color: Color.black.opacity(dark ? 0.32 : 0.14), radius: 1.3, y: 1.1)
+            .offset(y: -0.5)
+
+        case .paperclip:
+            Canvas { context, size in
+                let cx = size.width * 0.5
+                var p = Path()
+                p.move(to: CGPoint(x: cx + 2.8, y: 21))
+                p.addLine(to: CGPoint(x: cx + 2.8, y: 10))
+                p.addArc(center: CGPoint(x: cx, y: 10), radius: 2.8, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: true)
+                p.addLine(to: CGPoint(x: cx - 2.8, y: 24))
+                p.addArc(center: CGPoint(x: cx + 0.8, y: 24), radius: 3.6, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: true)
+                p.addLine(to: CGPoint(x: cx + 4.4, y: 9))
+                p.addArc(center: CGPoint(x: cx, y: 9), radius: 4.4, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: true)
+                p.addLine(to: CGPoint(x: cx - 4.4, y: 16))
+                context.stroke(
+                    p,
+                    with: .linearGradient(
+                        Gradient(colors: [metal.light, metal.mid, metal.dark]),
+                        startPoint: CGPoint(x: cx - 4, y: 6),
+                        endPoint: CGPoint(x: cx + 4, y: 26)
+                    ),
+                    style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round)
+                )
+            }
+            .rotationEffect(.degrees(8))
+
+        case .binderClip:
+            ZStack(alignment: .top) {
+                // Wire teardrop handle
+                Capsule()
+                    .stroke(
+                        LinearGradient(colors: [metal.light, metal.mid], startPoint: .top, endPoint: .bottom),
+                        lineWidth: 1.5
+                    )
+                    .frame(width: 9, height: 11)
+                    .offset(y: 4)
+
+                // Folded metallic jaw
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: tint.pinPalette.metalFinish == .brushedTitanium
+                                ? [Color(white: 0.28), Color(white: 0.14), Color(white: 0.08)]
+                                : [metal.light, metal.mid, metal.dark],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .overlay(
+                        Capsule()
+                            .fill(Color.white.opacity(0.35))
+                            .frame(width: 12, height: 1)
+                            .offset(y: -2)
+                    )
+                    .frame(width: 16, height: 9.5)
+                    .offset(y: 12.5)
+                    .shadow(color: Color.black.opacity(dark ? 0.36 : 0.18), radius: 1.4, y: 1.2)
+            }
+
+        case .bulldogClip:
+            ZStack(alignment: .top) {
+                // Flat stamped top paddle with finger hole
+                ZStack {
+                    Capsule()
+                        .fill(LinearGradient(colors: [metal.light, metal.mid, metal.dark], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 12, height: 12)
+                    Circle()
+                        .fill(dark ? Color(white: 0.16) : Color(white: 0.92))
+                        .frame(width: 4.2, height: 4.2)
+                        .offset(y: -1.5)
+                }
+                .offset(y: 4.5)
+
+                // Wide flat clamp jaw
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(LinearGradient(colors: [metal.light, metal.mid, metal.dark], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 20, height: 8.5)
+                    .overlay(Capsule().fill(Color.white.opacity(0.35)).frame(width: 14, height: 1).offset(y: 0.5))
+                    .offset(y: 13.5)
+                    .shadow(color: Color.black.opacity(dark ? 0.36 : 0.18), radius: 1.3, y: 1.1)
+            }
+
+        case .safetyPin:
+            ZStack {
+                Capsule()
+                    .fill(LinearGradient(colors: [metal.light, metal.mid], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 18, height: 1.6)
+                    .offset(y: 2.2)
+                Capsule()
+                    .fill(LinearGradient(colors: [Color.white, metal.light], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 17, height: 1.4)
+                    .offset(y: -1.6)
+                Circle()
+                    .stroke(metal.mid, lineWidth: 1.5)
+                    .frame(width: 5.5, height: 5.5)
+                    .offset(x: -9.5, y: 0.3)
+                Capsule()
+                    .fill(LinearGradient(colors: [metal.light, metal.dark], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 7, height: 5.5)
+                    .offset(x: 8.5, y: 0.3)
+            }
+            .rotationEffect(.degrees(-12))
+            .offset(y: -0.5)
+
+        case .cornerTape:
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+                    .fill(Color.white.opacity(dark ? 0.36 : 0.72))
+                    .overlay(RoundedRectangle(cornerRadius: 1.2).stroke(Color.white.opacity(0.75), lineWidth: 0.5))
+                    .frame(width: 13, height: 5.5)
+                    .rotationEffect(.degrees(-38))
+                RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+                    .fill(Color.white.opacity(dark ? 0.36 : 0.72))
+                    .overlay(RoundedRectangle(cornerRadius: 1.2).stroke(Color.white.opacity(0.75), lineWidth: 0.5))
+                    .frame(width: 13, height: 5.5)
+                    .rotationEffect(.degrees(38))
+            }
+            .offset(y: 1.5)
+        }
+    }
+}
+
+private struct InspectorPaperStyleTile: View {
+    let style: PaperStyle
+    let tint: NoteTint
+    let seed: UInt64
+    let isSelected: Bool
+    let isHovered: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = (colorScheme == .dark)
+        let stock = tint.paperStock(for: colorScheme)
+        let cornerRadius: CGFloat = 5
+        let cardShape = PaperCardShape(style: style, cornerRadius: cornerRadius, seed: seed)
+        let clipStyle = FillStyle(eoFill: cardShape.usesEvenOddFill)
+
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? Color.accentColor.opacity(dark ? 0.22 : 0.12)
+                            : Color.primary.opacity(isHovered ? (dark ? 0.11 : 0.065) : (dark ? 0.06 : 0.035))
+                    )
+
+                ZStack {
+                    if style == .stacked {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(stock.bottomShade)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .stroke(stock.cutEdgeShade.opacity(0.6), lineWidth: 0.5)
+                            )
+                            .frame(width: 42, height: 28)
+                            .rotationEffect(.degrees(3.5))
+                            .offset(x: 1.8, y: 1.6)
+                    } else if style == .collage {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(dark ? Color(white: 0.26) : Color(red: 0.94, green: 0.91, blue: 0.86))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .stroke(stock.cutEdgeShade.opacity(0.6), lineWidth: 0.5)
+                            )
+                            .frame(width: 42, height: 28)
+                            .rotationEffect(.degrees(-4.0))
+                            .offset(x: -1.8, y: 1.6)
+                    }
+
+                    PaperSurfaceView(
+                        tint: tint,
+                        cornerRadius: cornerRadius,
+                        paperStyle: style,
+                        shapeSeed: seed,
+                        showsPinDimple: false
+                    )
+                    .frame(width: 42, height: 28)
+                    .clipShape(cardShape, style: clipStyle)
+                    .shadow(color: Color.black.opacity(dark ? 0.38 : 0.14), radius: 2.0, x: 0.5, y: 1.2)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(
+                        isSelected
+                            ? Color.accentColor
+                            : Color.primary.opacity(isHovered ? 0.22 : 0.10),
+                        lineWidth: isSelected ? 1.6 : 0.75
+                    )
+            )
+            .scaleEffect(isHovered ? 1.03 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .help(style.displayName)
+        .accessibilityLabel(style.displayName)
+    }
+}
+
+private struct InspectorPatternTile: View {
+    let pattern: PaperPattern
+    let tint: NoteTint
+    let isSelected: Bool
+    let isHovered: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = (colorScheme == .dark)
+        let stock = tint.paperStock(for: colorScheme)
+        let ruleColor = tint.ruleInkColor(for: colorScheme).opacity(dark ? 2.2 : 1.9)
+        let marginColor = tint.marginRuleColor(for: colorScheme).opacity(dark ? 2.0 : 1.7)
+        let dotColor = tint.dotInkColor(for: colorScheme).opacity(dark ? 2.0 : 1.7)
+
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [stock.topLight, stock.bottomShade],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+
+                Canvas { context, size in
+                    switch pattern {
+                    case .plain:
+                        break
+
+                    case .lined:
+                        var p = Path()
+                        for row in 1...4 {
+                            let y = floor(CGFloat(row) * (size.height / 5.0)) + 0.5
+                            p.move(to: CGPoint(x: 4, y: y))
+                            p.addLine(to: CGPoint(x: size.width - 4, y: y))
+                        }
+                        context.stroke(p, with: .color(ruleColor), lineWidth: 0.75)
+                        var m = Path()
+                        m.move(to: CGPoint(x: 7.5, y: 3))
+                        m.addLine(to: CGPoint(x: 7.5, y: size.height - 3))
+                        context.stroke(m, with: .color(marginColor), lineWidth: 0.75)
+
+                    case .dotted:
+                        for row in 1...4 {
+                            for col in 1...4 {
+                                let x = CGFloat(col) * (size.width / 5.0)
+                                let y = CGFloat(row) * (size.height / 5.0)
+                                context.fill(
+                                    Path(ellipseIn: CGRect(x: x - 0.85, y: y - 0.85, width: 1.7, height: 1.7)),
+                                    with: .color(dotColor)
+                                )
+                            }
+                        }
+
+                    case .grid:
+                        var p = Path()
+                        for i in 1...4 {
+                            let x = floor(CGFloat(i) * (size.width / 5.0)) + 0.5
+                            let y = floor(CGFloat(i) * (size.height / 5.0)) + 0.5
+                            p.move(to: CGPoint(x: x, y: 3))
+                            p.addLine(to: CGPoint(x: x, y: size.height - 3))
+                            p.move(to: CGPoint(x: 3, y: y))
+                            p.addLine(to: CGPoint(x: size.width - 3, y: y))
+                        }
+                        context.stroke(p, with: .color(ruleColor), lineWidth: 0.65)
+
+                    case .cornell:
+                        var rules = Path()
+                        for row in 2...4 {
+                            let y = floor(CGFloat(row) * (size.height / 5.0)) + 0.5
+                            rules.move(to: CGPoint(x: 4, y: y))
+                            rules.addLine(to: CGPoint(x: size.width - 4, y: y))
+                        }
+                        context.stroke(rules, with: .color(ruleColor), lineWidth: 0.7)
+                        var accent = Path()
+                        let hy = floor(size.height * 0.28) + 0.5
+                        accent.move(to: CGPoint(x: 4, y: hy))
+                        accent.addLine(to: CGPoint(x: size.width - 4, y: hy))
+                        accent.move(to: CGPoint(x: 10.5, y: hy))
+                        accent.addLine(to: CGPoint(x: 10.5, y: size.height - 3))
+                        context.stroke(accent, with: .color(marginColor), lineWidth: 0.8)
+
+                    case .checklist:
+                        var rules = Path()
+                        for row in 1...4 {
+                            let y = floor(CGFloat(row) * (size.height / 5.0)) + 0.5
+                            rules.move(to: CGPoint(x: 4, y: y))
+                            rules.addLine(to: CGPoint(x: size.width - 4, y: y))
+                        }
+                        context.stroke(rules, with: .color(ruleColor), lineWidth: 0.7)
+                        var cols = Path()
+                        cols.move(to: CGPoint(x: 7.5, y: 3))
+                        cols.addLine(to: CGPoint(x: 7.5, y: size.height - 3))
+                        cols.move(to: CGPoint(x: size.width - 8.5, y: 3))
+                        cols.addLine(to: CGPoint(x: size.width - 8.5, y: size.height - 3))
+                        context.stroke(cols, with: .color(marginColor), lineWidth: 0.75)
+
+                    case .crosshair:
+                        var p = Path()
+                        for row in 1...3 {
+                            for col in 1...3 {
+                                let x = floor(CGFloat(col) * (size.width / 4.0)) + 0.5
+                                let y = floor(CGFloat(row) * (size.height / 4.0)) + 0.5
+                                p.move(to: CGPoint(x: x - 1.8, y: y))
+                                p.addLine(to: CGPoint(x: x + 1.8, y: y))
+                                p.move(to: CGPoint(x: x, y: y - 1.8))
+                                p.addLine(to: CGPoint(x: x, y: y + 1.8))
+                            }
+                        }
+                        context.stroke(p, with: .color(dotColor), lineWidth: 0.7)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 31)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(
+                        isSelected
+                            ? Color.accentColor
+                            : (dark ? Color.white.opacity(isHovered ? 0.28 : 0.14) : stock.cutEdgeShade.opacity(isHovered ? 0.95 : 0.65)),
+                        lineWidth: isSelected ? 1.6 : 0.75
+                    )
+            )
+            .scaleEffect(isHovered ? 1.05 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .help(pattern.displayName)
+        .accessibilityLabel(pattern.displayName)
+    }
+}
+
+private struct InspectorFontTile: View {
+    let fontStyle: NoteFontStyle
+    let isSelected: Bool
+    let isHovered: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = (colorScheme == .dark)
+
+        Button(action: action) {
+            Text("Aa字")
+                .font(fontStyle.swiftUIFont(size: 13.5, weight: .medium))
+                .foregroundStyle(isSelected ? Color.accentColor : Color.primary.opacity(0.86))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .frame(height: 31)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(
+                            isSelected
+                                ? Color.accentColor.opacity(dark ? 0.22 : 0.12)
+                                : Color.primary.opacity(isHovered ? (dark ? 0.11 : 0.065) : (dark ? 0.06 : 0.035))
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .stroke(
+                            isSelected
+                                ? Color.accentColor
+                                : Color.primary.opacity(isHovered ? 0.22 : 0.10),
+                            lineWidth: isSelected ? 1.6 : 0.75
+                        )
+                )
+                .scaleEffect(isHovered ? 1.04 : 1.0)
+        }
+        .buttonStyle(.plain)
+        .help(fontStyle.displayName)
+        .accessibilityLabel(fontStyle.displayName)
+    }
+}
+
+private struct InspectorActionButton: View {
+    let title: String
+    let systemImage: String
+    let isDestructive: Bool
+    let helpText: String
+    let action: () -> Void
+
+    @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = (colorScheme == .dark)
+
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12.5, weight: .medium))
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(
+                isDestructive
+                    ? (isHovered ? Color.red : Color.red.opacity(0.82))
+                    : (isHovered ? Color.primary : Color.primary.opacity(0.82))
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        isDestructive && isHovered
+                            ? Color.red.opacity(dark ? 0.18 : 0.10)
+                            : Color.primary.opacity(isHovered ? (dark ? 0.12 : 0.075) : (dark ? 0.06 : 0.038))
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(
+                        isDestructive && isHovered
+                            ? Color.red.opacity(0.32)
+                            : Color.primary.opacity(isHovered ? 0.16 : 0.07),
+                        lineWidth: 0.6
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+        .help(helpText)
+        .accessibilityLabel(helpText)
     }
 }

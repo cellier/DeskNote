@@ -134,55 +134,58 @@ final class NoteStoreTests: XCTestCase {
         let panelWidth: CGFloat = 280 + PaperCanvasMetrics.sideInset * 2
         let panelHeight: CGFloat = 240 + PaperCanvasMetrics.topInset + PaperCanvasMetrics.bottomInset
 
-        // Placing a note neatly 10pt from any edge must NOT accidentally dock it.
+        // Placing a note neatly 10pt or flush (0pt / 2pt) at any edge must NOT accidentally dock it.
         let tenPtLeftFrame = NSRect(x: 10 - PaperCanvasMetrics.sideInset, y: 300, width: panelWidth, height: panelHeight)
         XCTAssertNil(manager.detectDockEdge(for: tenPtLeftFrame, mouseLocation: NSPoint(x: 80, y: 400), in: screen))
 
-        // Left edge: visible paper minX == 2 snaps; minX == 3 does not.
-        let leftSnapFrame = NSRect(x: 2 - PaperCanvasMetrics.sideInset, y: 300, width: panelWidth, height: panelHeight)
-        XCTAssertEqual(manager.detectDockEdge(for: leftSnapFrame, mouseLocation: NSPoint(x: 80, y: 400), in: screen), .left)
+        let flushLeftFrame = NSRect(x: 0 - PaperCanvasMetrics.sideInset, y: 300, width: panelWidth, height: panelHeight)
+        XCTAssertNil(manager.detectDockEdge(for: flushLeftFrame, mouseLocation: NSPoint(x: 80, y: 400), in: screen))
 
-        let leftNoSnapFrame = NSRect(x: 3 - PaperCanvasMetrics.sideInset, y: 300, width: panelWidth, height: panelHeight)
-        XCTAssertNil(manager.detectDockEdge(for: leftNoSnapFrame, mouseLocation: NSPoint(x: 80, y: 400), in: screen))
+        // Left edge: visible paper pushed >= 56pt past visible.minX docks; 55pt does not.
+        let leftNoSnapFrame = NSRect(x: -55 - PaperCanvasMetrics.sideInset, y: 300, width: panelWidth, height: panelHeight)
+        XCTAssertNil(manager.detectDockEdge(for: leftNoSnapFrame, mouseLocation: NSPoint(x: 20, y: 400), in: screen))
 
-        // Right edge: visible paper maxX == 1438 (2pt from 1440) snaps; 1437 does not.
-        let rightSnapFrame = NSRect(
-            x: screen.maxX - 2 + PaperCanvasMetrics.sideInset - panelWidth,
-            y: 300,
-            width: panelWidth,
-            height: panelHeight
-        )
-        XCTAssertEqual(manager.detectDockEdge(for: rightSnapFrame, mouseLocation: NSPoint(x: 1350, y: 400), in: screen), .right)
+        let leftSnapFrame = NSRect(x: -56 - PaperCanvasMetrics.sideInset, y: 300, width: panelWidth, height: panelHeight)
+        XCTAssertEqual(manager.detectDockEdge(for: leftSnapFrame, mouseLocation: NSPoint(x: 20, y: 400), in: screen), .left)
 
+        // Right edge: visible paper pushed >= 56pt past visible.maxX docks; 55pt or flush does not.
         let rightNoSnapFrame = NSRect(
-            x: screen.maxX - 3 + PaperCanvasMetrics.sideInset - panelWidth,
+            x: screen.maxX + 55 + PaperCanvasMetrics.sideInset - panelWidth,
             y: 300,
             width: panelWidth,
             height: panelHeight
         )
-        XCTAssertNil(manager.detectDockEdge(for: rightNoSnapFrame, mouseLocation: NSPoint(x: 1350, y: 400), in: screen))
+        XCTAssertNil(manager.detectDockEdge(for: rightNoSnapFrame, mouseLocation: NSPoint(x: 1420, y: 400), in: screen))
 
-        // Top edge: visible paper maxY == 873 (2pt from 875) snaps; 872 does not.
-        let topSnapFrame = NSRect(
-            x: 500,
-            y: screen.maxY - 2 + PaperCanvasMetrics.topInset - panelHeight,
+        let rightSnapFrame = NSRect(
+            x: screen.maxX + 56 + PaperCanvasMetrics.sideInset - panelWidth,
+            y: 300,
             width: panelWidth,
             height: panelHeight
         )
-        XCTAssertEqual(manager.detectDockEdge(for: topSnapFrame, mouseLocation: NSPoint(x: 600, y: 800), in: screen), .top)
+        XCTAssertEqual(manager.detectDockEdge(for: rightSnapFrame, mouseLocation: NSPoint(x: 1420, y: 400), in: screen), .right)
 
+        // Top edge: visible paper pushed >= 36pt past visible.maxY docks; 35pt or flush does not.
         let topNoSnapFrame = NSRect(
             x: 500,
-            y: screen.maxY - 3 + PaperCanvasMetrics.topInset - panelHeight,
+            y: screen.maxY + 35 + PaperCanvasMetrics.topInset - panelHeight,
             width: panelWidth,
             height: panelHeight
         )
-        XCTAssertNil(manager.detectDockEdge(for: topNoSnapFrame, mouseLocation: NSPoint(x: 600, y: 800), in: screen))
+        XCTAssertNil(manager.detectDockEdge(for: topNoSnapFrame, mouseLocation: NSPoint(x: 600, y: 860), in: screen))
 
-        // Cursor pushed within <= 3pt of a screen edge also triggers intentional dock.
+        let topSnapFrame = NSRect(
+            x: 500,
+            y: screen.maxY + 36 + PaperCanvasMetrics.topInset - panelHeight,
+            width: panelWidth,
+            height: panelHeight
+        )
+        XCTAssertEqual(manager.detectDockEdge(for: topSnapFrame, mouseLocation: NSPoint(x: 600, y: 860), in: screen), .top)
+
+        // Cursor touching the screen edge while paper has not crossed past the edge must NOT dock.
         let midScreenFrame = NSRect(x: 100, y: 300, width: panelWidth, height: panelHeight)
-        XCTAssertEqual(manager.detectDockEdge(for: midScreenFrame, mouseLocation: NSPoint(x: 3, y: 400), in: screen), .left)
-        XCTAssertNil(manager.detectDockEdge(for: midScreenFrame, mouseLocation: NSPoint(x: 4, y: 400), in: screen))
+        XCTAssertNil(manager.detectDockEdge(for: midScreenFrame, mouseLocation: NSPoint(x: 0, y: 400), in: screen))
+        XCTAssertNil(manager.detectDockEdge(for: midScreenFrame, mouseLocation: NSPoint(x: 3, y: 400), in: screen))
     }
 
     func testTrackEventsHeaderDragIntentionalDockAndTabClickUndock() throws {
@@ -226,33 +229,33 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(store.note(for: note.id)?.frame?.x ?? -1, Double(panel.frame.origin.x), accuracy: 1)
         XCTAssertNil(store.note(for: note.id)?.dockedEdge)
 
-        // 2. Placing paper 10pt from left screen edge does NOT accidentally dock.
-        let tenPtLeftX = visible.minX + 10 - PaperCanvasMetrics.sideInset
-        let deltaTo10pt = tenPtLeftX - panel.frame.origin.x
+        // 2. Placing paper flush (0pt) at left screen edge does NOT accidentally dock.
+        let flushLeftX = visible.minX - PaperCanvasMetrics.sideInset
+        let deltaToFlush = flushLeftX - panel.frame.origin.x
         let drag2Start = NSPoint(x: panel.frame.midX, y: panel.frame.midY)
         try performTrackedGesture(
             on: panel,
             localPoint: headerLocal,
             startMouse: drag2Start,
             steps: [
-                (.leftMouseDragged, NSPoint(x: drag2Start.x + deltaTo10pt, y: drag2Start.y)),
-                (.leftMouseUp, NSPoint(x: drag2Start.x + deltaTo10pt, y: drag2Start.y))
+                (.leftMouseDragged, NSPoint(x: drag2Start.x + deltaToFlush, y: drag2Start.y)),
+                (.leftMouseUp, NSPoint(x: drag2Start.x + deltaToFlush, y: drag2Start.y))
             ]
         )
         XCTAssertNil(panel.dockedEdge)
         XCTAssertNil(store.note(for: note.id)?.dockedEdge)
 
-        // 3. Deliberately pushing paper flush (<= 2pt) against left screen edge docks cleanly.
-        let flushLeftX = visible.minX + 1 - PaperCanvasMetrics.sideInset
-        let deltaToFlush = flushLeftX - panel.frame.origin.x
+        // 3. Deliberately pushing paper >= 56pt past left screen edge docks cleanly.
+        let pushedPastLeftX = visible.minX - 60 - PaperCanvasMetrics.sideInset
+        let deltaToPushPast = pushedPastLeftX - panel.frame.origin.x
         let drag3Start = NSPoint(x: panel.frame.midX, y: panel.frame.midY)
         try performTrackedGesture(
             on: panel,
             localPoint: headerLocal,
             startMouse: drag3Start,
             steps: [
-                (.leftMouseDragged, NSPoint(x: drag3Start.x + deltaToFlush, y: drag3Start.y)),
-                (.leftMouseUp, NSPoint(x: drag3Start.x + deltaToFlush, y: drag3Start.y))
+                (.leftMouseDragged, NSPoint(x: drag3Start.x + deltaToPushPast, y: drag3Start.y)),
+                (.leftMouseUp, NSPoint(x: drag3Start.x + deltaToPushPast, y: drag3Start.y))
             ]
         )
         XCTAssertEqual(panel.dockedEdge, .left)
@@ -543,7 +546,11 @@ final class NoteStoreTests: XCTestCase {
 
         // Undock back onto desktop and verify hit shield restores full undocked paper + resize coverage
         manager.undockNote(id: note.id, focus: false)
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.35))
+        let undockDeadline = Date(timeIntervalSinceNow: 1.5)
+        while panel.pushPinHitShieldRectInWindow == nil && Date() < undockDeadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+        }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
         sentinel.order(.above, relativeTo: panel.windowNumber)
 
         let paper = panel.visiblePaperRectInWindow
@@ -697,7 +704,7 @@ final class NoteStoreTests: XCTestCase {
         )
         XCTAssertEqual(panel.frame.height, initialHeight + 30, accuracy: 1, "Top outer band beside push-pin must resize instead of dead-clicking")
 
-        // 2. Dragging the visible vertical overlay scrollbar must NOT drag the sticky note window
+        // 2. Editor hides both scrollbars cleanly for distraction-free stationery appearance
         func findScrollView(in view: NSView) -> NSScrollView? {
             if let sv = view as? NSScrollView { return sv }
             for sub in view.subviews {
@@ -707,47 +714,9 @@ final class NoteStoreTests: XCTestCase {
         }
         let contentView = try XCTUnwrap(panel.contentView)
         let scrollView = try XCTUnwrap(findScrollView(in: contentView))
-        scrollView.flashScrollers()
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
-
-        let scroller = try XCTUnwrap(scrollView.verticalScroller)
-        let scrollerRect = scroller.convert(scroller.bounds, to: nil)
-        let thumbPoint = NSPoint(x: scrollerRect.midX, y: scrollerRect.maxY - 25)
-        XCTAssertTrue(contentView.hitTest(thumbPoint) is NSScroller)
-
-        let preOrigin = panel.frame.origin
-        let thumbScreen = NSPoint(x: panel.frame.minX + thumbPoint.x, y: panel.frame.minY + thumbPoint.y)
-        let downEvent = try XCTUnwrap(NSEvent.mouseEvent(
-            with: .leftMouseDown,
-            location: thumbPoint,
-            modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: panel.windowNumber,
-            context: nil,
-            eventNumber: 1,
-            clickCount: 1,
-            pressure: 1
-        ))
-        let upEvent = try XCTUnwrap(NSEvent.mouseEvent(
-            with: .leftMouseUp,
-            location: NSPoint(x: thumbPoint.x, y: thumbPoint.y - 40),
-            modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime + 0.01,
-            windowNumber: panel.windowNumber,
-            context: nil,
-            eventNumber: 2,
-            clickCount: 1,
-            pressure: 0
-        ))
-        // Confirm hitAction routes to passthrough (NSScroller handles tracking rather than window drag)
-        var trackingEntered = false
-        panel.mouseTrackingDriver = { _ in trackingEntered = true }
-        panel.screenMouseLocationProvider = { thumbScreen }
-        NSApp.postEvent(upEvent, atStart: false)
-        panel.sendEvent(downEvent)
-        XCTAssertFalse(trackingEntered, "Clicking visible overlay NSScroller must not hijack drag into window movement")
-        XCTAssertEqual(panel.frame.origin.x, preOrigin.x, accuracy: 0.5)
-        XCTAssertEqual(panel.frame.origin.y, preOrigin.y, accuracy: 0.5)
+        XCTAssertFalse(scrollView.hasVerticalScroller, "Vertical scrollbar must stay hidden")
+        XCTAssertFalse(scrollView.hasHorizontalScroller, "Horizontal scrollbar must stay hidden")
+        XCTAssertNil(scrollView.verticalScroller)
 
         // 3. Live scrolling keeps WindowServer hit coverage solid
         let sentinel = makeSentinelWindow(above: panel)
@@ -796,7 +765,11 @@ final class NoteStoreTests: XCTestCase {
             // Begin undock: shield must remain locked to full bounds until expansion completes
             manager.undockNote(id: note.id, focus: false)
             XCTAssertNil(panel.pushPinHitShieldRectInWindow, "Pin shield should stay hidden while undock expands")
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.32))
+            let undockDeadline = Date(timeIntervalSinceNow: 1.5)
+            while panel.pushPinHitShieldRectInWindow == nil && Date() < undockDeadline {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+            }
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
             sentinel.order(.above, relativeTo: panel.windowNumber)
 
             XCTAssertNotNil(panel.pushPinHitShieldRectInWindow, "Pin shield must restore after undock finishes")

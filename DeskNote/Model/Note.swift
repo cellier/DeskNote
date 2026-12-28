@@ -50,6 +50,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
     var paperPattern: PaperPattern
     var paperStyle: PaperStyle
     var fastener: NoteFastener
+    var fontStyle: NoteFontStyle
     var restingTiltDegrees: Double
     var drawingFilename: String?
     var isAlwaysOnTop: Bool
@@ -67,6 +68,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         case paperPattern
         case paperStyle
         case fastener
+        case fontStyle
         case restingTiltDegrees
         case drawingFilename
         case isAlwaysOnTop
@@ -85,6 +87,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         paperPattern: PaperPattern = .plain,
         paperStyle: PaperStyle = .rounded,
         fastener: NoteFastener = .pin,
+        fontStyle: NoteFontStyle = .system,
         restingTiltDegrees: Double? = nil,
         drawingFilename: String? = nil,
         isAlwaysOnTop: Bool = true,
@@ -101,6 +104,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         self.paperPattern = paperPattern
         self.paperStyle = paperStyle
         self.fastener = fastener
+        self.fontStyle = fontStyle
         self.restingTiltDegrees = Self.clampedRestingTilt(restingTiltDegrees ?? Self.naturalRestingTilt(for: id))
         self.drawingFilename = drawingFilename
         self.isAlwaysOnTop = isAlwaysOnTop
@@ -120,6 +124,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         paperPattern = try container.decodeIfPresent(PaperPattern.self, forKey: .paperPattern) ?? .plain
         paperStyle = try container.decodeIfPresent(PaperStyle.self, forKey: .paperStyle) ?? .rounded
         fastener = try container.decodeIfPresent(NoteFastener.self, forKey: .fastener) ?? .pin
+        fontStyle = try container.decodeIfPresent(NoteFontStyle.self, forKey: .fontStyle) ?? .system
         if let decodedTilt = try container.decodeIfPresent(Double.self, forKey: .restingTiltDegrees) {
             restingTiltDegrees = Self.clampedRestingTilt(decodedTilt)
         } else {
@@ -133,8 +138,8 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 
-    /// Generates a subtle, organic, real-world resting tilt angle in [-2.1°, -0.7°] ∪ [0.7°, 2.1°]
-    /// deterministically from a UUID so notes feel hand-placed without impairing readability.
+    /// Generates an organic, real-world resting tilt angle in [-2.8°, -0.5°] ∪ [0.5°, 2.8°]
+    /// deterministically from a UUID (fallback for legacy JSON decoding).
     static func naturalRestingTilt(for id: UUID) -> Double {
         let bytes = withUnsafeBytes(of: id.uuid) { Array($0) }
         let hash = bytes.reduce(UInt64(0x9E37_79B9_7F4A_7C15)) { acc, byte in
@@ -142,12 +147,60 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         }
         let sign: Double = (hash & 1) == 0 ? 1.0 : -1.0
         let unit = Double((hash >> 8) & 0xFFFF) / 65535.0
-        let magnitude = 0.7 + unit * 1.4 // 0.7° ... 2.1°
+        let magnitude = 0.5 + unit * 2.3 // 0.5° ... 2.8°
         return (sign * magnitude * 100.0).rounded() / 100.0
     }
 
+    /// Generates a genuinely varied random resting tilt in [-2.8°, -0.5°] ∪ [0.5°, 2.8°],
+    /// alternating lean direction from the most recent note and varying magnitude noticeably
+    /// across small (0.6°–1.3°), medium (1.4°–2.1°), and expressive (2.2°–2.8°) bands.
+    static func nextVariedRestingTilt(avoiding recentAngles: [Double]) -> Double {
+        let bands: [ClosedRange<Double>] = [0.6...1.3, 1.4...2.1, 2.2...2.8]
+        let lastAngle = recentAngles.first
+        let preferredSign: Double = {
+            guard let lastAngle, abs(lastAngle) > 0.05 else {
+                return Bool.random() ? 1.0 : -1.0
+            }
+            return lastAngle >= 0 ? -1.0 : 1.0
+        }()
+
+        let lastBandIndex: Int? = lastAngle.flatMap { angle in
+            let mag = abs(angle)
+            return bands.firstIndex { $0.contains(mag) }
+        }
+        let candidateBands: [ClosedRange<Double>] = {
+            if let lastBandIndex {
+                let others = bands.enumerated().filter { $0.offset != lastBandIndex }.map(\.element)
+                if !others.isEmpty { return others }
+            }
+            return bands
+        }()
+
+        var bestCandidate: Double = preferredSign * Double.random(in: 0.9...2.4)
+        var bestScore: Double = -.infinity
+
+        for _ in 0..<12 {
+            let band = candidateBands.randomElement() ?? (0.5...2.8)
+            let magnitude = Double.random(in: band)
+            let candidate = ((preferredSign * magnitude) * 100.0).rounded() / 100.0
+
+            let diffFromLast = lastAngle.map { abs(candidate - $0) } ?? 3.0
+            let minDiffFromRecent = recentAngles.map { abs(candidate - $0) }.min() ?? 3.0
+            if diffFromLast >= 1.2 && minDiffFromRecent >= 0.5 {
+                return clampedRestingTilt(candidate)
+            }
+            let score = diffFromLast * 2.0 + minDiffFromRecent
+            if score > bestScore {
+                bestScore = score
+                bestCandidate = candidate
+            }
+        }
+
+        return clampedRestingTilt((bestCandidate * 100.0).rounded() / 100.0)
+    }
+
     static func clampedRestingTilt(_ degrees: Double) -> Double {
-        max(-2.5, min(2.5, degrees))
+        max(-3.0, min(3.0, degrees))
     }
 
     /// Clean single-line summary extracted from the first non-empty line,

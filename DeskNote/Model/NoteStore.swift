@@ -65,6 +65,7 @@ final class NoteStore {
         fastener: NoteFastener = .pin
     ) -> Note {
         let now = Date()
+        let recentTilts = Array(notes.prefix(3).map(\.restingTiltDegrees))
         let note = Note(
             content: content,
             isPinned: true,
@@ -73,6 +74,7 @@ final class NoteStore {
             paperPattern: paperPattern,
             paperStyle: paperStyle,
             fastener: fastener,
+            restingTiltDegrees: Note.nextVariedRestingTilt(avoiding: recentTilts),
             createdAt: now,
             updatedAt: now
         )
@@ -131,6 +133,13 @@ final class NoteStore {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
         guard notes[index].fastener != fastener else { return }
         notes[index].fastener = fastener
+        saveImmediately()
+    }
+
+    func updateFontStyle(id: UUID, fontStyle: NoteFontStyle) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        guard notes[index].fontStyle != fontStyle else { return }
+        notes[index].fontStyle = fontStyle
         saveImmediately()
     }
 
@@ -380,15 +389,48 @@ final class NoteStore {
     }
 
     static func defaultStorageURL() -> URL {
-        if let customPath = ProcessInfo.processInfo.environment["DESKNOTE_STORAGE_PATH"]?
+        let env = ProcessInfo.processInfo.environment
+        if let customPath = (env["PAPERIE_STORAGE_PATH"] ?? env["DESKNOTE_STORAGE_PATH"])?
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !customPath.isEmpty {
             return URL(fileURLWithPath: (customPath as NSString).expandingTildeInPath)
         }
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return appSupport
-            .appendingPathComponent("DeskNote", isDirectory: true)
-            .appendingPathComponent("notes.json", isDirectory: false)
+        let paperieDir = appSupport.appendingPathComponent("Paperie", isDirectory: true)
+        migrateLegacyDeskNoteStorageIfNeeded(in: appSupport, to: paperieDir)
+        return paperieDir.appendingPathComponent("notes.json", isDirectory: false)
+    }
+
+    /// One-time zero-data-loss migration from legacy `Application Support/DeskNote/` into `Paperie/`.
+    /// Copies `notes.json`, `Attachments/`, and `Drawings/` if `Paperie/notes.json` does not exist yet
+    /// and `DeskNote/notes.json` exists, keeping the original folder intact as a safety backup.
+    static func migrateLegacyDeskNoteStorageIfNeeded(in appSupport: URL, to paperieDir: URL) {
+        let fm = FileManager.default
+        let targetNotesURL = paperieDir.appendingPathComponent("notes.json", isDirectory: false)
+        let legacyDir = appSupport.appendingPathComponent("DeskNote", isDirectory: true)
+        let legacyNotesURL = legacyDir.appendingPathComponent("notes.json", isDirectory: false)
+
+        guard !fm.fileExists(atPath: targetNotesURL.path),
+              fm.fileExists(atPath: legacyNotesURL.path) else {
+            return
+        }
+
+        do {
+            if !fm.fileExists(atPath: paperieDir.path) {
+                try fm.createDirectory(at: paperieDir, withIntermediateDirectories: true)
+            }
+            try fm.copyItem(at: legacyNotesURL, to: targetNotesURL)
+
+            for subdir in ["Attachments", "Drawings"] {
+                let legacySubdir = legacyDir.appendingPathComponent(subdir, isDirectory: true)
+                let targetSubdir = paperieDir.appendingPathComponent(subdir, isDirectory: true)
+                if fm.fileExists(atPath: legacySubdir.path), !fm.fileExists(atPath: targetSubdir.path) {
+                    try? fm.copyItem(at: legacySubdir, to: targetSubdir)
+                }
+            }
+        } catch {
+            // Non-fatal: if migration cannot copy, normal startup proceeds cleanly.
+        }
     }
 }

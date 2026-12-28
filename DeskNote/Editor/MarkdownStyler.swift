@@ -69,6 +69,34 @@ enum MarkdownStyler {
             : NSColor(srgbRed: 0.122, green: 0.337, blue: 0.588, alpha: 0.44)
     }
 
+    // MARK: - Explicit Light-Ink Helpers (for Dark Archival Paper Stocks in Both Light & Dark Mode)
+
+    static let lightInkColor = NSColor(srgbRed: 0.949, green: 0.937, blue: 0.914, alpha: 1.0) // #F2EFE9 warm chalk ivory
+    static let lightSecondaryInkColor = NSColor(srgbRed: 0.875, green: 0.855, blue: 0.820, alpha: 0.78)
+    static let lightSyntaxInkColor = NSColor(srgbRed: 0.860, green: 0.835, blue: 0.790, alpha: 0.48)
+    static let lightLinkInkColor = NSColor(srgbRed: 0.545, green: 0.765, blue: 0.992, alpha: 1.0)
+    static let lightLinkUnderlineColor = NSColor(srgbRed: 0.545, green: 0.765, blue: 0.992, alpha: 0.52)
+
+    static func resolvedInkColor(prefersLightInk: Bool) -> NSColor {
+        prefersLightInk ? lightInkColor : inkColor
+    }
+
+    static func resolvedSecondaryInkColor(prefersLightInk: Bool) -> NSColor {
+        prefersLightInk ? lightSecondaryInkColor : secondaryInkColor
+    }
+
+    static func resolvedSyntaxInkColor(prefersLightInk: Bool) -> NSColor {
+        prefersLightInk ? lightSyntaxInkColor : syntaxInkColor
+    }
+
+    static func resolvedLinkInkColor(prefersLightInk: Bool) -> NSColor {
+        prefersLightInk ? lightLinkInkColor : linkInkColor
+    }
+
+    static func resolvedLinkUnderlineColor(prefersLightInk: Bool) -> NSColor {
+        prefersLightInk ? lightLinkUnderlineColor : linkUnderlineColor
+    }
+
     // Precompiled regexes & detectors
     private static let headingRegex = try! NSRegularExpression(pattern: #"^(#{1,3})(\s+)(.*)$"#)
     private static let todoRegex = try! NSRegularExpression(pattern: #"^([ \t]*)([-*+]\s+\[([ xX])\])(\s*)(.*)$"#)
@@ -501,18 +529,29 @@ enum MarkdownStyler {
         makeBaseParagraphStyle()
     }
 
-    static func defaultTypingAttributes() -> [NSAttributedString.Key: Any] {
+    static func defaultTypingAttributes(
+        fontStyle: NoteFontStyle = .system,
+        prefersLightInk: Bool = false
+    ) -> [NSAttributedString.Key: Any] {
         [
-            .font: NSFont.systemFont(ofSize: bodyFontSize, weight: .regular),
-            .foregroundColor: inkColor,
+            .font: fontStyle.nsFont(size: bodyFontSize, weight: .regular),
+            .foregroundColor: resolvedInkColor(prefersLightInk: prefersLightInk),
             .paragraphStyle: makeBaseParagraphStyle()
         ]
     }
 
     /// Context-aware typing attributes at `location` so live typing and IME composition
     /// inside headings or list items never flicker in font size or caret height.
-    static func typingAttributes(at location: Int, in textStorage: NSTextStorage) -> [NSAttributedString.Key: Any] {
-        let base = defaultTypingAttributes()
+    static func typingAttributes(
+        at location: Int,
+        in textStorage: NSTextStorage,
+        fontStyle: NoteFontStyle = .system,
+        prefersLightInk: Bool = false
+    ) -> [NSAttributedString.Key: Any] {
+        let base = defaultTypingAttributes(fontStyle: fontStyle, prefersLightInk: prefersLightInk)
+        let activeInk = resolvedInkColor(prefersLightInk: prefersLightInk)
+        let activeSecondary = resolvedSecondaryInkColor(prefersLightInk: prefersLightInk)
+        let activeSyntax = resolvedSyntaxInkColor(prefersLightInk: prefersLightInk)
         let length = textStorage.length
         guard length > 0 else { return base }
 
@@ -529,8 +568,8 @@ enum MarkdownStyler {
             if offsetInLine >= prefixEnd {
                 let fontSize = headingFontSize(forLevel: match.range(at: 1).length)
                 return [
-                    .font: NSFont.systemFont(ofSize: fontSize, weight: .semibold),
-                    .foregroundColor: inkColor,
+                    .font: fontStyle.nsFont(size: fontSize, weight: .semibold),
+                    .foregroundColor: activeInk,
                     .paragraphStyle: makeBaseParagraphStyle()
                 ]
             }
@@ -540,20 +579,20 @@ enum MarkdownStyler {
             let isChecked = stateChar.lowercased() == "x"
             let paragraph = makeListParagraphStyle(indentLevel: indentLevel(for: indent), headIndentOffset: 24.0)
             var attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: bodyFontSize, weight: .regular),
-                .foregroundColor: isChecked ? secondaryInkColor : inkColor,
+                .font: fontStyle.nsFont(size: bodyFontSize, weight: .regular),
+                .foregroundColor: isChecked ? activeSecondary : activeInk,
                 .paragraphStyle: paragraph
             ]
             if isChecked && offsetInLine >= match.range(at: 5).location {
                 attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
-                attrs[.strikethroughColor] = syntaxInkColor
+                attrs[.strikethroughColor] = activeSyntax
             }
             return attrs
         } else if let match = unorderedRegex.firstMatch(in: line, range: localRange) {
             let indent = nsText.substring(with: offset(match.range(at: 1), by: lineContentRange.location))
             return [
-                .font: NSFont.systemFont(ofSize: bodyFontSize, weight: .regular),
-                .foregroundColor: inkColor,
+                .font: fontStyle.nsFont(size: bodyFontSize, weight: .regular),
+                .foregroundColor: activeInk,
                 .paragraphStyle: makeListParagraphStyle(indentLevel: indentLevel(for: indent), headIndentOffset: 13.5)
             ]
         } else if let match = orderedRegex.firstMatch(in: line, range: localRange) {
@@ -561,8 +600,8 @@ enum MarkdownStyler {
             let numLen = match.range(at: 2).length
             let headOffset: CGFloat = numLen >= 3 ? 23.0 : 16.0
             return [
-                .font: NSFont.systemFont(ofSize: bodyFontSize, weight: .regular),
-                .foregroundColor: inkColor,
+                .font: fontStyle.nsFont(size: bodyFontSize, weight: .regular),
+                .foregroundColor: activeInk,
                 .paragraphStyle: makeListParagraphStyle(indentLevel: indentLevel(for: indent), headIndentOffset: headOffset)
             ]
         }
@@ -570,12 +609,20 @@ enum MarkdownStyler {
         return base
     }
 
-    static func applyStyling(to textStorage: NSTextStorage) {
+    static func applyStyling(
+        to textStorage: NSTextStorage,
+        fontStyle: NoteFontStyle = .system,
+        prefersLightInk: Bool = false
+    ) {
         let fullRange = NSRange(location: 0, length: textStorage.length)
         guard fullRange.length > 0 else { return }
 
+        let activeInk = resolvedInkColor(prefersLightInk: prefersLightInk)
+        let activeSecondary = resolvedSecondaryInkColor(prefersLightInk: prefersLightInk)
+        let activeSyntax = resolvedSyntaxInkColor(prefersLightInk: prefersLightInk)
+
         let nsText = textStorage.string as NSString
-        let baseFont = NSFont.systemFont(ofSize: bodyFontSize, weight: .regular)
+        let baseFont = fontStyle.nsFont(size: bodyFontSize, weight: .regular)
         let baseParagraph = makeBaseParagraphStyle()
 
         textStorage.beginEditing()
@@ -588,7 +635,7 @@ enum MarkdownStyler {
         textStorage.removeAttribute(.strikethroughColor, range: fullRange)
         textStorage.addAttributes([
             .font: baseFont,
-            .foregroundColor: inkColor,
+            .foregroundColor: activeInk,
             .paragraphStyle: baseParagraph,
             .strikethroughStyle: 0,
             .underlineStyle: 0
@@ -625,7 +672,7 @@ enum MarkdownStyler {
                 lineFontSize = fontSize
                 lineFontWeight = .semibold
 
-                let headingFont = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+                let headingFont = fontStyle.nsFont(size: fontSize, weight: .semibold)
                 textStorage.addAttributes([
                     .font: headingFont,
                     .paragraphStyle: baseParagraph
@@ -635,7 +682,7 @@ enum MarkdownStyler {
                     location: lineRange.location + hashesRange.location,
                     length: hashesRange.length + match.range(at: 2).length
                 )
-                textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: markerGlobal)
+                textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: markerGlobal)
             }
             // 2. Todo items
             else if let match = todoRegex.firstMatch(in: line, range: localRange) {
@@ -665,9 +712,9 @@ enum MarkdownStyler {
                         length: bodyLocal.length
                     )
                     textStorage.addAttributes([
-                        .foregroundColor: secondaryInkColor,
+                        .foregroundColor: activeSecondary,
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                        .strikethroughColor: syntaxInkColor
+                        .strikethroughColor: activeSyntax
                     ], range: bodyGlobal)
                 }
             }
@@ -700,7 +747,7 @@ enum MarkdownStyler {
                     length: numLocal.length
                 )
                 textStorage.addAttributes([
-                    .foregroundColor: secondaryInkColor,
+                    .foregroundColor: activeSecondary,
                     .font: NSFont.monospacedDigitSystemFont(ofSize: bodyFontSize, weight: .regular)
                 ], range: numGlobal)
             }
@@ -712,6 +759,8 @@ enum MarkdownStyler {
                 lineOffset: lineRange.location,
                 lineFontSize: lineFontSize,
                 lineFontWeight: lineFontWeight,
+                fontStyle: fontStyle,
+                prefersLightInk: prefersLightInk,
                 isMutedLine: isCheckedTodo
             )
         }
@@ -723,8 +772,16 @@ enum MarkdownStyler {
         lineOffset: Int,
         lineFontSize: CGFloat,
         lineFontWeight: NSFont.Weight,
+        fontStyle: NoteFontStyle,
+        prefersLightInk: Bool,
         isMutedLine: Bool
     ) {
+        let activeInk = resolvedInkColor(prefersLightInk: prefersLightInk)
+        let activeSecondary = resolvedSecondaryInkColor(prefersLightInk: prefersLightInk)
+        let activeSyntax = resolvedSyntaxInkColor(prefersLightInk: prefersLightInk)
+        let activeLink = resolvedLinkInkColor(prefersLightInk: prefersLightInk)
+        let activeLinkUnderline = resolvedLinkUnderlineColor(prefersLightInk: prefersLightInk)
+
         let localRange = NSRange(location: 0, length: (line as NSString).length)
 
         // 1. Inline code `code` first so `*`, `~`, and URLs inside code are never misinterpreted
@@ -736,14 +793,14 @@ enum MarkdownStyler {
             let closeRange = offset(match.range(at: 3), by: lineOffset)
             var attrs: [NSAttributedString.Key: Any] = [
                 .font: NSFont.monospacedSystemFont(ofSize: max(11.5, lineFontSize - 1.0), weight: .regular),
-                .backgroundColor: inkColor.withAlphaComponent(0.07)
+                .backgroundColor: activeInk.withAlphaComponent(prefersLightInk ? 0.12 : 0.07)
             ]
             if !isMutedLine {
-                attrs[.foregroundColor] = inkColor
+                attrs[.foregroundColor] = activeInk
             }
             textStorage.addAttributes(attrs, range: contentRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: openRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: closeRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: openRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: closeRange)
         }
 
         // 2. Links (Markdown `[label](url)` + bare `https://`, `http://`, `www.`)
@@ -765,13 +822,10 @@ enum MarkdownStyler {
             let openRange = offset(match.range(at: 1), by: lineOffset)
             let contentRange = offset(match.range(at: 2), by: lineOffset)
             let closeRange = offset(match.range(at: 3), by: lineOffset)
-            let boldItalicFont = NSFontManager.shared.convert(
-                NSFont.systemFont(ofSize: lineFontSize, weight: .semibold),
-                toHaveTrait: .italicFontMask
-            )
+            let boldItalicFont = fontStyle.nsFont(size: lineFontSize, weight: .semibold, italic: true)
             textStorage.addAttribute(.font, value: boldItalicFont, range: contentRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: openRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: closeRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: openRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: closeRange)
         }
 
         func intersectsBoldItalic(_ range: NSRange) -> Bool {
@@ -784,9 +838,9 @@ enum MarkdownStyler {
             let openRange = offset(match.range(at: 1), by: lineOffset)
             let contentRange = offset(match.range(at: 2), by: lineOffset)
             let closeRange = offset(match.range(at: 3), by: lineOffset)
-            textStorage.addAttribute(.font, value: NSFont.systemFont(ofSize: lineFontSize, weight: .semibold), range: contentRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: openRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: closeRange)
+            textStorage.addAttribute(.font, value: fontStyle.nsFont(size: lineFontSize, weight: .semibold), range: contentRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: openRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: closeRange)
         }
 
         // 5. Italic *text*
@@ -795,13 +849,10 @@ enum MarkdownStyler {
             let openRange = offset(match.range(at: 1), by: lineOffset)
             let contentRange = offset(match.range(at: 2), by: lineOffset)
             let closeRange = offset(match.range(at: 3), by: lineOffset)
-            let italicFont = NSFontManager.shared.convert(
-                NSFont.systemFont(ofSize: lineFontSize, weight: lineFontWeight),
-                toHaveTrait: .italicFontMask
-            )
+            let italicFont = fontStyle.nsFont(size: lineFontSize, weight: lineFontWeight, italic: true)
             textStorage.addAttribute(.font, value: italicFont, range: contentRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: openRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: closeRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: openRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: closeRange)
         }
 
         // 6. Strikethrough ~~text~~
@@ -812,11 +863,11 @@ enum MarkdownStyler {
             let closeRange = offset(match.range(at: 3), by: lineOffset)
             textStorage.addAttributes([
                 .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                .strikethroughColor: syntaxInkColor,
-                .foregroundColor: secondaryInkColor
+                .strikethroughColor: activeSyntax,
+                .foregroundColor: activeSecondary
             ], range: contentRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: openRange)
-            textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: closeRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: openRange)
+            textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: closeRange)
         }
 
         // 7. Apply archival fountain-pen link styling (keeping 22pt baseline grid intact)
@@ -826,21 +877,21 @@ enum MarkdownStyler {
                 let openBracket = NSRange(location: link.fullRange.location, length: 1)
                 let suffixStart = NSMaxRange(link.clickableRange)
                 let suffixLen = NSMaxRange(link.fullRange) - suffixStart
-                textStorage.addAttribute(.foregroundColor, value: syntaxInkColor, range: openBracket)
+                textStorage.addAttribute(.foregroundColor, value: activeSyntax, range: openBracket)
                 if suffixLen > 0 {
                     textStorage.addAttribute(
                         .foregroundColor,
-                        value: syntaxInkColor,
+                        value: activeSyntax,
                         range: NSRange(location: suffixStart, length: suffixLen)
                     )
                 }
             }
 
-            let fgColor = isMutedLine ? linkInkColor.withAlphaComponent(0.62) : linkInkColor
+            let fgColor = isMutedLine ? activeLink.withAlphaComponent(0.62) : activeLink
             textStorage.addAttributes([
                 .foregroundColor: fgColor,
                 .underlineStyle: NSUnderlineStyle.single.rawValue,
-                .underlineColor: linkUnderlineColor
+                .underlineColor: activeLinkUnderline
             ], range: link.clickableRange)
         }
     }

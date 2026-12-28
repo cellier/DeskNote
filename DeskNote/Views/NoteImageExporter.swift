@@ -159,7 +159,9 @@ private struct NoteExportSnapshotView: View {
 
                     StaticMarkdownExportTextView(
                         text: note.content,
-                        extraLeadingInset: note.paperStyle.extraLeadingContentInset
+                        extraLeadingInset: note.paperStyle.extraLeadingContentInset,
+                        fontStyle: note.fontStyle,
+                        prefersLightInk: note.tint.prefersLightInk
                     )
                 }
 
@@ -195,6 +197,9 @@ private struct NoteExportSnapshotView: View {
                 isDraggingNote: false,
                 onToggleAlwaysOnTop: {}
             )
+            // Flatten 3D rotation3DEffect fastener layers (binder clip wire handles, lifted push-pin)
+            // into Metal before NSView cacheDisplay so 3D transforms stay centered in exported PNGs.
+            .drawingGroup()
         }
         .rotationEffect(.degrees(note.restingTiltDegrees), anchor: UnitPoint(x: 0.5, y: 0.18))
     }
@@ -203,6 +208,8 @@ private struct NoteExportSnapshotView: View {
 private struct StaticMarkdownExportTextView: NSViewRepresentable {
     let text: String
     let extraLeadingInset: CGFloat
+    var fontStyle: NoteFontStyle = .system
+    var prefersLightInk: Bool = false
 
     func makeNSView(context: Context) -> MarkdownTextView {
         let textStorage = NSTextStorage()
@@ -216,13 +223,17 @@ private struct StaticMarkdownExportTextView: NSViewRepresentable {
         let textView = MarkdownTextView(frame: .zero, textContainer: textContainer)
         textView.isEditable = false
         textView.isSelectable = false
-        textView.textContainerInset = NSSize(width: 14 + extraLeadingInset, height: 8)
+        textView.fontStyle = fontStyle
+        textView.prefersLightInk = prefersLightInk
+        textView.textContainerInset = NSSize(width: 18 + extraLeadingInset, height: 8)
         textView.setPlainText(text)
         return textView
     }
 
     func updateNSView(_ textView: MarkdownTextView, context: Context) {
-        textView.textContainerInset = NSSize(width: 14 + extraLeadingInset, height: 8)
+        textView.fontStyle = fontStyle
+        textView.prefersLightInk = prefersLightInk
+        textView.textContainerInset = NSSize(width: 18 + extraLeadingInset, height: 8)
         if textView.exportMarkdown() != text {
             textView.setPlainText(text)
         }

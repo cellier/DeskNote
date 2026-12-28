@@ -28,7 +28,7 @@ enum AttachmentManager {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
         return appSupport
-            .appendingPathComponent("DeskNote", isDirectory: true)
+            .appendingPathComponent("Paperie", isDirectory: true)
             .appendingPathComponent("Attachments", isDirectory: true)
     }
 
@@ -121,14 +121,14 @@ enum AttachmentManager {
         for image: NSImage,
         seedKey: String = "",
         maxWidth: CGFloat,
-        maxHeight: CGFloat = 188
+        maxHeight: CGFloat = 280
     ) -> NSImage {
-        let sideBorder: CGFloat = 8
-        let topBorder: CGFloat = 8
-        let bottomChin: CGFloat = 24
-        let shadowPadX: CGFloat = 10
-        let shadowPadTop: CGFloat = 10
-        let shadowPadBottom: CGFloat = 12
+        let sideBorder: CGFloat = 7
+        let topBorder: CGFloat = 7
+        let bottomChin: CGFloat = 22
+        let shadowPadX: CGFloat = 8
+        let shadowPadTop: CGFloat = 8
+        let shadowPadBottom: CGFloat = 10
 
         let maxPhotoW = max(56, floor(maxWidth - sideBorder * 2 - shadowPadX * 2))
         let maxPhotoH = max(44, floor(maxHeight - topBorder - bottomChin - shadowPadTop - shadowPadBottom))

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Constants
 
 private enum MCPConstants {
-    static let serverName = "desknote"
+    static let serverName = "paperie"
     static let serverVersion = "1.0.0"
     static let defaultProtocolVersion = "2024-11-05"
     static let supportedProtocolVersions: Set<String> = [
@@ -12,7 +12,8 @@ private enum MCPConstants {
         "2025-06-18",
     ]
     static let notesDidChangeNotification = Notification.Name("com.cellier.DeskNote.notesDidChange")
-    static let storagePathEnvKey = "DESKNOTE_STORAGE_PATH"
+    static let storagePathEnvKey = "PAPERIE_STORAGE_PATH"
+    static let legacyStoragePathEnvKey = "DESKNOTE_STORAGE_PATH"
 }
 
 // MARK: - Note Model (Schema-Compatible with DeskNote/Model/Note.swift)
@@ -43,6 +44,12 @@ enum NoteTint: String, CaseIterable, Codable, Sendable {
     case mint
     case sage
     case sand
+    case charcoal
+    case midnight
+    case espresso
+    case forest
+    case burgundy
+    case plum
 
     static var validValuesDescription: String {
         allCases.map(\.rawValue).joined(separator: ", ")
@@ -72,6 +79,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
     var paperPattern: PaperPattern
     var paperStyle: String?
     var fastener: String?
+    var fontStyle: String?
     var restingTiltDegrees: Double?
     var drawingFilename: String?
     var isAlwaysOnTop: Bool
@@ -89,6 +97,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         case paperPattern
         case paperStyle
         case fastener
+        case fontStyle
         case restingTiltDegrees
         case drawingFilename
         case isAlwaysOnTop
@@ -107,6 +116,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         paperPattern: PaperPattern = .plain,
         paperStyle: String? = nil,
         fastener: String? = nil,
+        fontStyle: String? = nil,
         restingTiltDegrees: Double? = nil,
         drawingFilename: String? = nil,
         isAlwaysOnTop: Bool = true,
@@ -123,6 +133,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         self.paperPattern = paperPattern
         self.paperStyle = paperStyle
         self.fastener = fastener
+        self.fontStyle = fontStyle
         self.restingTiltDegrees = restingTiltDegrees
         self.drawingFilename = drawingFilename
         self.isAlwaysOnTop = isAlwaysOnTop
@@ -150,6 +161,7 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         }
         paperStyle = try container.decodeIfPresent(String.self, forKey: .paperStyle)
         fastener = try container.decodeIfPresent(String.self, forKey: .fastener)
+        fontStyle = try container.decodeIfPresent(String.self, forKey: .fontStyle)
         restingTiltDegrees = try container.decodeIfPresent(Double.self, forKey: .restingTiltDegrees)
         drawingFilename = try container.decodeIfPresent(String.self, forKey: .drawingFilename)
         isAlwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .isAlwaysOnTop) ?? true
@@ -357,7 +369,8 @@ struct DeskNoteStorage: Sendable {
     }
 
     static func resolveStorageURL() -> URL {
-        if let rawOverride = ProcessInfo.processInfo.environment[MCPConstants.storagePathEnvKey] {
+        let env = ProcessInfo.processInfo.environment
+        if let rawOverride = env[MCPConstants.storagePathEnvKey] ?? env[MCPConstants.legacyStoragePathEnvKey] {
             let trimmed = rawOverride.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 let expanded = (trimmed as NSString).expandingTildeInPath
@@ -381,9 +394,24 @@ struct DeskNoteStorage: Sendable {
         ).first ?? URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Library/Application Support", isDirectory: true)
 
-        return appSupport
-            .appendingPathComponent("DeskNote", isDirectory: true)
-            .appendingPathComponent("notes.json", isDirectory: false)
+        let paperieDir = appSupport.appendingPathComponent("Paperie", isDirectory: true)
+        let targetNotesURL = paperieDir.appendingPathComponent("notes.json", isDirectory: false)
+        let legacyDir = appSupport.appendingPathComponent("DeskNote", isDirectory: true)
+        let legacyNotesURL = legacyDir.appendingPathComponent("notes.json", isDirectory: false)
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: targetNotesURL.path), fm.fileExists(atPath: legacyNotesURL.path) {
+            try? fm.createDirectory(at: paperieDir, withIntermediateDirectories: true)
+            try? fm.copyItem(at: legacyNotesURL, to: targetNotesURL)
+            for subdir in ["Attachments", "Drawings"] {
+                let src = legacyDir.appendingPathComponent(subdir, isDirectory: true)
+                let dst = paperieDir.appendingPathComponent(subdir, isDirectory: true)
+                if fm.fileExists(atPath: src.path), !fm.fileExists(atPath: dst.path) {
+                    try? fm.copyItem(at: src, to: dst)
+                }
+            }
+        }
+
+        return targetNotesURL
     }
 
     func loadNotes() throws -> [Note] {
@@ -582,7 +610,7 @@ struct DeskNoteToolExecutor: Sendable {
             .object([
                 "name": .string("list_notes"),
                 "description": .string(
-                    "List DeskNote desktop notes sorted by most recently updated first. Optionally filter to only notes currently pinned to the desktop."
+                    "List Paperie desktop notes sorted by most recently updated first. Optionally filter to only notes currently pinned to the desktop."
                 ),
                 "inputSchema": .object([
                     "type": .string("object"),
@@ -596,7 +624,7 @@ struct DeskNoteToolExecutor: Sendable {
             ]),
             .object([
                 "name": .string("get_note"),
-                "description": .string("Retrieve the full content and metadata of a single DeskNote note by its UUID."),
+                "description": .string("Retrieve the full content and metadata of a single Paperie note by its UUID."),
                 "inputSchema": .object([
                     "type": .string("object"),
                     "properties": .object([
@@ -611,7 +639,7 @@ struct DeskNoteToolExecutor: Sendable {
             .object([
                 "name": .string("create_note"),
                 "description": .string(
-                    "Create a new live desktop note in DeskNote, save it atomically, and immediately notify DeskNote.app to display it."
+                    "Create a new live desktop note in Paperie, save it atomically, and immediately notify Paperie.app to display it."
                 ),
                 "inputSchema": .object([
                     "type": .string("object"),
@@ -645,7 +673,7 @@ struct DeskNoteToolExecutor: Sendable {
             .object([
                 "name": .string("update_note"),
                 "description": .string(
-                    "Update specified fields on an existing DeskNote note, bump updatedAt, save atomically, and notify DeskNote.app live."
+                    "Update specified fields on an existing Paperie note, bump updatedAt, save atomically, and notify Paperie.app live."
                 ),
                 "inputSchema": .object([
                     "type": .string("object"),
@@ -683,7 +711,7 @@ struct DeskNoteToolExecutor: Sendable {
             .object([
                 "name": .string("append_to_note"),
                 "description": .string(
-                    "Append text cleanly on a new line at the end of an existing DeskNote note, save atomically, and notify DeskNote.app live."
+                    "Append text cleanly on a new line at the end of an existing Paperie note, save atomically, and notify Paperie.app live."
                 ),
                 "inputSchema": .object([
                     "type": .string("object"),
@@ -703,7 +731,7 @@ struct DeskNoteToolExecutor: Sendable {
             .object([
                 "name": .string("toggle_todo"),
                 "description": .string(
-                    "Toggle a Markdown todo checkbox (- [ ] <-> - [x]) on a matching line in a DeskNote note by 0-based line_index and/or case-insensitive match_text, save atomically, and notify DeskNote.app live."
+                    "Toggle a Markdown todo checkbox (- [ ] <-> - [x]) on a matching line in a Paperie note by 0-based line_index and/or case-insensitive match_text, save atomically, and notify Paperie.app live."
                 ),
                 "inputSchema": .object([
                     "type": .string("object"),
@@ -728,7 +756,7 @@ struct DeskNoteToolExecutor: Sendable {
             .object([
                 "name": .string("delete_note"),
                 "description": .string(
-                    "Permanently delete a DeskNote note by UUID, remove any unreferenced attachment:// files, save atomically, and notify DeskNote.app live."
+                    "Permanently delete a Paperie note by UUID, remove any unreferenced attachment:// files, save atomically, and notify Paperie.app live."
                 ),
                 "inputSchema": .object([
                     "type": .string("object"),
@@ -1341,8 +1369,8 @@ private enum DeskNoteMCPCLI {
     private static func printHelp() {
         let storagePath = DeskNoteStorage.resolveStorageURL().path
         let help = """
-        DeskNoteMCP (\(MCPConstants.serverName) \(MCPConstants.serverVersion))
-        Local Model Context Protocol (MCP) stdio server for DeskNote.
+        PaperieMCP (\(MCPConstants.serverName) \(MCPConstants.serverVersion))
+        Local Model Context Protocol (MCP) stdio server for Paperie.
 
         USAGE:
           DeskNoteMCP                 Start the JSON-RPC 2.0 MCP server on stdin/stdout
@@ -1350,7 +1378,7 @@ private enum DeskNoteMCPCLI {
           DeskNoteMCP --version, -v   Print server version
 
         ENVIRONMENT:
-          \(MCPConstants.storagePathEnvKey)    Override path to notes.json
+          \(MCPConstants.storagePathEnvKey)    Override path to notes.json (fallback: \(MCPConstants.legacyStoragePathEnvKey))
                                  (active: \(storagePath))
 
         TOOLS:

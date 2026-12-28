@@ -357,8 +357,8 @@ struct PushPinView: View, Equatable {
     @State private var isHovered = false
     @Environment(\.colorScheme) private var colorScheme
 
-    static let canvasWidth: CGFloat = 88
-    static let canvasHeight: CGFloat = 104
+    static let canvasWidth: CGFloat = 96
+    static let canvasHeight: CGFloat = 112
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.isPinnedOnTop == rhs.isPinnedOnTop
@@ -369,7 +369,7 @@ struct PushPinView: View, Equatable {
     var body: some View {
         Button {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.68)) {
                 onToggleAlwaysOnTop()
             }
         } label: {
@@ -428,9 +428,9 @@ private struct SceneKitPushPinButtonStyle: ButtonStyle {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .path(in: CGRect(x: 28, y: PaperCanvasMetrics.topInset - 32, width: 32, height: 40))
         )
-        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: targetLift)
-        .animation(.spring(response: 0.24, dampingFraction: 0.76), value: isHovered)
-        .animation(.spring(response: 0.18, dampingFraction: 0.74), value: isPressed)
+        .animation(.spring(response: 0.34, dampingFraction: 0.68), value: targetLift)
+        .animation(.spring(response: 0.24, dampingFraction: 0.74), value: isHovered)
+        .animation(.spring(response: 0.16, dampingFraction: 0.72), value: isPressed)
     }
 }
 
@@ -565,11 +565,11 @@ private struct AnimatedPushPinHardwareView: View, Animatable {
     @ViewBuilder
     private func pinVisual3D(lift: CGFloat, positiveLift: CGFloat) -> some View {
         // Seated flange base (y ≈ 38 in 56pt sprite) lands cleanly on pinholeY;
-        // lifting smoothly raises, tilts, and scales the pin while pulling the steel needle out of the pinhole.
+        // ~1.14x sculptural scale gives tactile hardware presence while keeping generous headroom in topInset = 48pt.
         let spriteBaseY: CGFloat = pinholeY - 38.0
-        let liftOffsetX: CGFloat = -2.3 * lift
-        let liftOffsetY: CGFloat = -7.4 * lift
-        let scale: CGFloat = (1.0 - 0.035 * pressProgress) * (1.0 + 0.038 * hoverProgress) * (1.0 + 0.032 * positiveLift)
+        let liftOffsetX: CGFloat = -2.6 * lift
+        let liftOffsetY: CGFloat = -8.2 * lift
+        let scale: CGFloat = 1.14 * (1.0 - 0.035 * pressProgress) * (1.0 + 0.038 * hoverProgress) * (1.0 + 0.032 * positiveLift)
         let tilt2D: Double = Double(10.5 * lift) - Double(2.0 * hoverProgress)
         let tilt3D: Double = Double(13.5 * positiveLift) + Double(7.2 * hoverProgress)
         let needleRevealOpacity = Double(max(0.0, min(1.0, positiveLift * 2.2)))

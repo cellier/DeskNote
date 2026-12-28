@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "06F05061A547CEE573600208"
-               BuildableName = "DeskNote.app"
+               BuildableName = "Paperie.app"
                BlueprintName = "DeskNote"
                ReferencedContainer = "container:DeskNote.xcodeproj">
             </BuildableReference>

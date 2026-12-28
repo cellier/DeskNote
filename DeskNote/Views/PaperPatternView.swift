@@ -60,6 +60,18 @@ struct PaperCardShape: Shape, Equatable {
 
         case .ticket:
             return makeNotchedTicketPath(in: rect)
+
+        case .gingham:
+            return RoundedRectangle(cornerRadius: 8, style: .continuous).path(in: rect)
+
+        case .stitched:
+            return RoundedRectangle(cornerRadius: 12, style: .continuous).path(in: rect)
+
+        case .collage:
+            return makeDecklePath(in: rect, allSides: true)
+
+        case .spiral:
+            return makeSpiralTearPath(in: rect)
         }
     }
 
@@ -373,6 +385,43 @@ struct PaperCardShape: Shape, Equatable {
             endAngle: .degrees(0),
             clockwise: true
         )
+        path.closeSubpath()
+        return path
+    }
+
+    private func makeSpiralTearPath(in rect: CGRect) -> Path {
+        // Authentic spiral-notebook half-moon notched tear-off edge along the left side
+        let r: CGFloat = 5
+        let notchPitch: CGFloat = 13.5
+        let notchRadius: CGFloat = 3.6
+        let minY = rect.minY + 14.0
+        let maxY = rect.maxY - 14.0
+        let span = max(0, maxY - minY)
+        let count = max(3, Int((span / notchPitch).rounded()))
+        let step = count > 0 ? span / CGFloat(count) : notchPitch
+
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + r), control: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+
+        // Left edge going bottom -> top with inward semicircular spiral tear notches
+        for i in stride(from: count - 1, through: 0, by: -1) {
+            let cy = minY + (CGFloat(i) + 0.5) * step
+            let nr = min(notchRadius, step * 0.34)
+            path.addLine(to: CGPoint(x: rect.minX, y: cy + nr))
+            path.addArc(
+                center: CGPoint(x: rect.minX, y: cy),
+                radius: nr,
+                startAngle: .degrees(90),
+                endAngle: .degrees(270),
+                clockwise: true
+            )
+        }
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
         path.closeSubpath()
         return path
     }
@@ -722,7 +771,7 @@ struct PhysicalPaperShadowView: View, Equatable {
                 .offset(x: 0.2, y: isDragging ? 1.4 : 0.8)
                 .blur(radius: isDragging ? 2.0 : 1.1)
 
-            // 4. Optional subtle peeking second sheet for `.stacked` sticky pad style
+            // 4. Optional subtle peeking second sheet for `.stacked` sticky pad or `.collage` layered grid backing
             if paperStyle == .stacked {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(stock.bottomShade)
@@ -733,6 +782,39 @@ struct PhysicalPaperShadowView: View, Equatable {
                     .rotationEffect(.degrees(2.4), anchor: .center)
                     .offset(x: 2.5, y: 2.5)
                     .shadow(color: Color.black.opacity(dark ? 0.35 : 0.10), radius: 2.5, x: 1, y: 2)
+            } else if paperStyle == .collage {
+                let backingFill = (dark || tint.prefersLightInk)
+                    ? Color(red: 0.24, green: 0.22, blue: 0.20)
+                    : Color(red: 0.945, green: 0.922, blue: 0.875)
+                let gridStroke = (dark || tint.prefersLightInk)
+                    ? Color.white.opacity(0.10)
+                    : Color(red: 0.45, green: 0.38, blue: 0.28).opacity(0.14)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(backingFill)
+                    Canvas { context, size in
+                        var p = Path()
+                        var x: CGFloat = 10
+                        while x < size.width {
+                            p.move(to: CGPoint(x: x, y: 0))
+                            p.addLine(to: CGPoint(x: x, y: size.height))
+                            x += 12
+                        }
+                        var y: CGFloat = 10
+                        while y < size.height {
+                            p.move(to: CGPoint(x: 0, y: y))
+                            p.addLine(to: CGPoint(x: size.width, y: y))
+                            y += 12
+                        }
+                        context.stroke(p, with: .color(gridStroke), lineWidth: 0.5)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(stock.cutEdgeShade.opacity(dark ? 0.55 : 0.65), lineWidth: 0.6)
+                }
+                .rotationEffect(.degrees(-2.6), anchor: .center)
+                .offset(x: -3.2, y: 3.0)
+                .shadow(color: Color.black.opacity(dark ? 0.38 : 0.12), radius: 2.8, x: 1, y: 2)
             }
         }
         .animation(.spring(response: 0.36, dampingFraction: 0.72), value: isPinnedOnTop)
@@ -766,7 +848,7 @@ struct PaperSurfaceView: View, Equatable {
         let shape = PaperCardShape(style: paperStyle, cornerRadius: cornerRadius, seed: shapeSeed)
         let clipStyle = FillStyle(eoFill: shape.usesEvenOddFill)
         let stock = tint.paperStock(for: colorScheme)
-        let dark = (colorScheme == .dark)
+        let dark = (colorScheme == .dark) || tint.prefersLightInk
         let textureKind = paperStyle.textureKind
 
         ZStack {
@@ -854,7 +936,7 @@ struct PaperSurfaceView: View, Equatable {
             }
 
             // 7. Physical cut-edge catchlight & deckle fiber highlight
-            if paperStyle == .deckle || paperStyle == .tornBottom {
+            if paperStyle == .deckle || paperStyle == .tornBottom || paperStyle == .collage {
                 shape
                     .stroke(
                         LinearGradient(
@@ -910,6 +992,53 @@ struct PaperSurfaceView: View, Equatable {
                         .stroke(
                             tint.ruleInkColor(for: colorScheme).opacity(dark ? 1.5 : 1.25),
                             style: StrokeStyle(lineWidth: 0.7, dash: [4, 2.5])
+                        )
+                        .frame(width: insetRect.width, height: insetRect.height)
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                }
+            }
+
+        case .gingham:
+            // Soft woven archival gingham/tartan plaid harmonized to NoteTint
+            Canvas { context, size in
+                let pitch: CGFloat = 22.0
+                let bandWidth: CGFloat = 11.0
+                let bandColor = dark
+                    ? Color.white.opacity(0.055)
+                    : stock.cutEdgeShade.opacity(0.24)
+                let fineLineColor = dark
+                    ? Color.white.opacity(0.085)
+                    : stock.dimpleShade.opacity(0.11)
+
+                var x: CGFloat = 0
+                while x < size.width {
+                    context.fill(Path(CGRect(x: x, y: 0, width: bandWidth, height: size.height)), with: .color(bandColor))
+                    var line = Path()
+                    line.move(to: CGPoint(x: x + bandWidth * 0.5, y: 0))
+                    line.addLine(to: CGPoint(x: x + bandWidth * 0.5, y: size.height))
+                    context.stroke(line, with: .color(fineLineColor), lineWidth: 0.5)
+                    x += pitch
+                }
+                var y: CGFloat = 0
+                while y < size.height {
+                    context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: bandWidth)), with: .color(bandColor))
+                    var line = Path()
+                    line.move(to: CGPoint(x: 0, y: y + bandWidth * 0.5))
+                    line.addLine(to: CGPoint(x: size.width, y: y + bandWidth * 0.5))
+                    context.stroke(line, with: .color(fineLineColor), lineWidth: 0.5)
+                    y += pitch
+                }
+            }
+
+        case .stitched:
+            // Delicate hand-stitched dashed thread border inset 8pt from all edges
+            GeometryReader { geo in
+                let insetRect = CGRect(origin: .zero, size: geo.size).insetBy(dx: 8.0, dy: 8.0)
+                if insetRect.width > 16, insetRect.height > 16 {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .stroke(
+                            dark ? Color.white.opacity(0.24) : stock.dimpleShade.opacity(0.32),
+                            style: StrokeStyle(lineWidth: 0.9, lineCap: .round, dash: [4.5, 3.2])
                         )
                         .frame(width: insetRect.width, height: insetRect.height)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2)

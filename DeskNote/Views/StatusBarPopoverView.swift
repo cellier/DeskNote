@@ -15,17 +15,17 @@ struct StatusBarPopoverView: View {
     @State private var showAllNotes = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
-    private let popoverWidth: CGFloat = 436
-    private let initialVisibleLimit = 12
-    private let columnSpacing: CGFloat = 18
-    private let rowSpacing: CGFloat = 16
-    private let maxGalleryHeight: CGFloat = 472
+    private let popoverWidth: CGFloat = 468
+    private let columnCount = 3
+    private let initialVisibleLimit = 15
+    private let horizontalBoardPadding: CGFloat = 16
+    private let columnSpacing: CGFloat = 12
+    private let rowSpacing: CGFloat = 12
+    private let maxGalleryHeight: CGFloat = 500
 
-    private var gridColumns: [GridItem] {
-        [
-            GridItem(.flexible(), spacing: columnSpacing, alignment: .top),
-            GridItem(.flexible(), spacing: columnSpacing, alignment: .top)
-        ]
+    private var columnWidth: CGFloat {
+        let totalHorizontalInsets = horizontalBoardPadding * 2 + columnSpacing * CGFloat(columnCount - 1)
+        return floor((popoverWidth - totalHorizontalInsets) / CGFloat(columnCount))
     }
 
     private var sortedNotes: [Note] {
@@ -47,15 +47,38 @@ struct StatusBarPopoverView: View {
         max(0, sortedNotes.count - visibleNotes.count)
     }
 
+    private struct MasonryCardItem: Identifiable {
+        let note: Note
+        let height: CGFloat
+        var id: UUID { note.id }
+    }
+
+    /// Greedy shortest-column-first waterfall distribution across 3 columns so tall, square, and
+    /// petite notes interlock organically like a real pinned stationery board.
+    private var masonryLayout: (columns: [[MasonryCardItem]], maxColumnHeight: CGFloat) {
+        var columns = Array(repeating: [MasonryCardItem](), count: columnCount)
+        var heights = Array(repeating: CGFloat(0), count: columnCount)
+
+        for note in visibleNotes {
+            let cardHeight = NoteCardFormatter.thumbnailCardHeight(for: note, columnWidth: columnWidth)
+            let slotHeight = cardHeight + NoteRowView.topFastenerHeadroom
+            let shortestIdx = heights.enumerated().min(by: { $0.element < $1.element })?.offset ?? 0
+            if !columns[shortestIdx].isEmpty {
+                heights[shortestIdx] += rowSpacing
+            }
+            columns[shortestIdx].append(MasonryCardItem(note: note, height: cardHeight))
+            heights[shortestIdx] += slotHeight
+        }
+
+        return (columns, heights.max() ?? 0)
+    }
+
     private var computedGalleryHeight: CGFloat {
         guard !visibleNotes.isEmpty else { return 0 }
-        let rowCount = Int(ceil(Double(visibleNotes.count) / 2.0))
-        let rowHeight = NoteRowView.cardHeight + NoteRowView.topFastenerHeadroom
-        let rowsTotal = CGFloat(rowCount) * rowHeight
-        let gapsTotal = CGFloat(max(0, rowCount - 1)) * rowSpacing
+        let tallest = masonryLayout.maxColumnHeight
         let showMoreHeight: CGFloat = hasMoreNotes ? (rowSpacing + 34) : 0
         let verticalPadding: CGFloat = 28
-        return min(rowsTotal + gapsTotal + showMoreHeight + verticalPadding, maxGalleryHeight)
+        return min(tallest + showMoreHeight + verticalPadding, maxGalleryHeight)
     }
 
     var body: some View {
@@ -69,7 +92,7 @@ struct StatusBarPopoverView: View {
                         .padding(16)
                 } else {
                     topBar
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, horizontalBoardPadding)
                         .padding(.top, 14)
                         .padding(.bottom, 8)
 
@@ -114,7 +137,7 @@ struct StatusBarPopoverView: View {
 
             Divider()
 
-            Button("Quit DeskNote") {
+            Button("Quit Paperie") {
                 onQuit()
             }
         } label: {
@@ -132,34 +155,42 @@ struct StatusBarPopoverView: View {
     }
 
     private var galleryBoard: some View {
-        ScrollView {
+        let layout = masonryLayout
+
+        return ScrollView {
             VStack(spacing: rowSpacing) {
-                LazyVGrid(columns: gridColumns, spacing: rowSpacing) {
-                    ForEach(visibleNotes) { note in
-                        NoteRowView(
-                            note: note,
-                            isConfirmingDelete: confirmingDeleteID == note.id,
-                            onSelect: {
-                                confirmingDeleteID = nil
-                                onSelectNote(note.id)
-                            },
-                            onTogglePin: {
-                                confirmingDeleteID = nil
-                                onTogglePin(note)
-                            },
-                            onRequestDelete: {
-                                confirmingDeleteID = note.id
-                            },
-                            onConfirmDelete: {
-                                confirmingDeleteID = nil
-                                onDeleteNote(note.id)
-                            },
-                            onCancelDelete: {
-                                if confirmingDeleteID == note.id {
-                                    confirmingDeleteID = nil
-                                }
+                HStack(alignment: .top, spacing: columnSpacing) {
+                    ForEach(0..<columnCount, id: \.self) { columnIndex in
+                        VStack(spacing: rowSpacing) {
+                            ForEach(layout.columns[columnIndex]) { item in
+                                NoteRowView(
+                                    note: item.note,
+                                    cardHeight: item.height,
+                                    isConfirmingDelete: confirmingDeleteID == item.note.id,
+                                    onSelect: {
+                                        confirmingDeleteID = nil
+                                        onSelectNote(item.note.id)
+                                    },
+                                    onTogglePin: {
+                                        confirmingDeleteID = nil
+                                        onTogglePin(item.note)
+                                    },
+                                    onRequestDelete: {
+                                        confirmingDeleteID = item.note.id
+                                    },
+                                    onConfirmDelete: {
+                                        confirmingDeleteID = nil
+                                        onDeleteNote(item.note.id)
+                                    },
+                                    onCancelDelete: {
+                                        if confirmingDeleteID == item.note.id {
+                                            confirmingDeleteID = nil
+                                        }
+                                    }
+                                )
                             }
-                        )
+                        }
+                        .frame(maxWidth: .infinity, alignment: .top)
                     }
                 }
 
@@ -171,12 +202,12 @@ struct StatusBarPopoverView: View {
                     }
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, horizontalBoardPadding)
             .padding(.top, 10)
             .padding(.bottom, 18)
         }
         .frame(height: computedGalleryHeight)
-        .scrollIndicators(.automatic)
+        .scrollIndicators(.hidden)
     }
 
     private var emptyState: some View {
@@ -227,7 +258,7 @@ private struct ArchitecturalBoardBackdrop: View {
         let dark = (colorScheme == .dark)
 
         Canvas { context, size in
-            let spacing: CGFloat = 28
+            let spacing: CGFloat = 26
             let lineColor = dark
                 ? Color.white.opacity(0.038)
                 : Color.black.opacity(0.042)
