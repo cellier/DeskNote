@@ -1,0 +1,547 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		BD0599F6AB0EE4CD5D87D4E3 /* DeskNoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C267BAE4FDF8B9D45A72C9A9 /* DeskNoteApp.swift */; };
+		2175C2D2F219C3345E327637 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A00FA0D8519C412E828A42A /* AppDelegate.swift */; };
+		2211D6A0A2209491E4A36415 /* GlobalHotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C02E97AFA7F9669618A8C3 /* GlobalHotKeyManager.swift */; };
+		B415BC26EADEBE6D8B86DCB0 /* NoteAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA3D4E14ABB5C531CE928CA1 /* NoteAppearance.swift */; };
+		D009F055317F98CC74CAC041 /* Note.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3687448482EAFC4337EA05B7 /* Note.swift */; };
+		B66DE6AB0D493596287FB231 /* NoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439C66F79A42DD25C9B3A6D0 /* NoteStore.swift */; };
+		A2B3C4D5E6F708192A3B4C5D /* AttachmentManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* AttachmentManager.swift */; };
+		CB6FC1C7666AAA6423617A24 /* MarkdownStyler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3176E95036F2551B652C0E1 /* MarkdownStyler.swift */; };
+		67CAC40E02764F909B35C4C9 /* MarkdownTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66E5111842DBD5B7A78A41B8 /* MarkdownTextView.swift */; };
+		1857993C871E77BFD7227A27 /* StickyMarkdownEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EDCF9D23FEBEF06AF7AA565 /* StickyMarkdownEditor.swift */; };
+		A96C3EF0F3B4C19C3BAFB402 /* StickyNotePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C0A3D0BAD65B0F3D003815 /* StickyNotePanel.swift */; };
+		9CEA35C81143BDC5F060D9A0 /* StickyNoteWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A74EE8D584F0FC65501FB235 /* StickyNoteWindowManager.swift */; };
+		FCAB3A9836BE997E82CA8AD0 /* PaperPatternView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EF2CD13725C2447DE4D697 /* PaperPatternView.swift */; };
+		E1A2B3C4D5E6F708192A3B4C /* PushPinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E6F708192A3B4D /* PushPinView.swift */; };
+		CCBC726551D5AF3D170907D6 /* StickyNoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83FD450B454C9362A89AA386 /* StickyNoteView.swift */; };
+		34048A170460B452F5EF6D4B /* NoteRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54AD1F6F8A469E7A42B1E4EE /* NoteRowView.swift */; };
+		816F4481980A8032DA3D463E /* StatusBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E943CA315D62C284E45A520 /* StatusBarPopoverView.swift */; };
+		CB004D998A101B53CCF709AB /* MarkdownStylerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA28FE82B1DE076DF0D9F75 /* MarkdownStylerTests.swift */; };
+		FEDE64FBD08818AF82EC0E55 /* NoteStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FACB27CD5BF40EEADF2C9FD /* NoteStoreTests.swift */; };
+		D5F958894A1DFC43BBCE220D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 86E0D33836819DCC182B6E89 /* Assets.xcassets */; };
+		B2C3D4E5F60718293A4B5C6D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5061728394A5B6C /* main.swift */; };
+		BCCDD012F411222334455677 /* DeskNoteMCP in Embed MCP Server */ = {isa = PBXBuildFile; fileRef = B3C4D5E6F708192A3B4C5D6E /* DeskNoteMCP */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		323C3B257A357C9ED069C500 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 06F05061A547CEE573600208;
+			remoteInfo = DeskNote;
+		};
+		BACBDCF0F20F202132435475 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B9CADBEFF10E1F2031425374;
+			remoteInfo = DeskNoteMCP;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BDCDE123F512232435465778 /* Embed MCP Server */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				BCCDD012F411222334455677 /* DeskNoteMCP in Embed MCP Server */,
+			);
+			name = "Embed MCP Server";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		C267BAE4FDF8B9D45A72C9A9 /* DeskNoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DeskNoteApp.swift"; path = "DeskNote/App/DeskNoteApp.swift"; sourceTree = SOURCE_ROOT; };
+		6A00FA0D8519C412E828A42A /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppDelegate.swift"; path = "DeskNote/App/AppDelegate.swift"; sourceTree = SOURCE_ROOT; };
+		92C02E97AFA7F9669618A8C3 /* GlobalHotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GlobalHotKeyManager.swift"; path = "DeskNote/App/GlobalHotKeyManager.swift"; sourceTree = SOURCE_ROOT; };
+		AA3D4E14ABB5C531CE928CA1 /* NoteAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NoteAppearance.swift"; path = "DeskNote/Model/NoteAppearance.swift"; sourceTree = SOURCE_ROOT; };
+		3687448482EAFC4337EA05B7 /* Note.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Note.swift"; path = "DeskNote/Model/Note.swift"; sourceTree = SOURCE_ROOT; };
+		439C66F79A42DD25C9B3A6D0 /* NoteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NoteStore.swift"; path = "DeskNote/Model/NoteStore.swift"; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F60718293A4B5C /* AttachmentManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AttachmentManager.swift"; path = "DeskNote/Editor/AttachmentManager.swift"; sourceTree = SOURCE_ROOT; };
+		A3176E95036F2551B652C0E1 /* MarkdownStyler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownStyler.swift"; path = "DeskNote/Editor/MarkdownStyler.swift"; sourceTree = SOURCE_ROOT; };
+		66E5111842DBD5B7A78A41B8 /* MarkdownTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownTextView.swift"; path = "DeskNote/Editor/MarkdownTextView.swift"; sourceTree = SOURCE_ROOT; };
+		6EDCF9D23FEBEF06AF7AA565 /* StickyMarkdownEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StickyMarkdownEditor.swift"; path = "DeskNote/Editor/StickyMarkdownEditor.swift"; sourceTree = SOURCE_ROOT; };
+		35C0A3D0BAD65B0F3D003815 /* StickyNotePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StickyNotePanel.swift"; path = "DeskNote/Windows/StickyNotePanel.swift"; sourceTree = SOURCE_ROOT; };
+		A74EE8D584F0FC65501FB235 /* StickyNoteWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StickyNoteWindowManager.swift"; path = "DeskNote/Windows/StickyNoteWindowManager.swift"; sourceTree = SOURCE_ROOT; };
+		64EF2CD13725C2447DE4D697 /* PaperPatternView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PaperPatternView.swift"; path = "DeskNote/Views/PaperPatternView.swift"; sourceTree = SOURCE_ROOT; };
+		F1A2B3C4D5E6F708192A3B4D /* PushPinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PushPinView.swift"; path = "DeskNote/Views/PushPinView.swift"; sourceTree = SOURCE_ROOT; };
+		83FD450B454C9362A89AA386 /* StickyNoteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StickyNoteView.swift"; path = "DeskNote/Views/StickyNoteView.swift"; sourceTree = SOURCE_ROOT; };
+		54AD1F6F8A469E7A42B1E4EE /* NoteRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NoteRowView.swift"; path = "DeskNote/Views/NoteRowView.swift"; sourceTree = SOURCE_ROOT; };
+		8E943CA315D62C284E45A520 /* StatusBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StatusBarPopoverView.swift"; path = "DeskNote/Views/StatusBarPopoverView.swift"; sourceTree = SOURCE_ROOT; };
+		CFA28FE82B1DE076DF0D9F75 /* MarkdownStylerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownStylerTests.swift"; path = "DeskNoteTests/MarkdownStylerTests.swift"; sourceTree = SOURCE_ROOT; };
+		2FACB27CD5BF40EEADF2C9FD /* NoteStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NoteStoreTests.swift"; path = "DeskNoteTests/NoteStoreTests.swift"; sourceTree = SOURCE_ROOT; };
+		86E0D33836819DCC182B6E89 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "DeskNote/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+		E6A0AEE566C52DA35CEE0DCE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "DeskNote/Info.plist"; sourceTree = SOURCE_ROOT; };
+		45F2FFBCCAE43CCFC11E261C /* DeskNote.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "DeskNote.entitlements"; path = "DeskNote/DeskNote.entitlements"; sourceTree = SOURCE_ROOT; };
+		9E2324783E30FD842EE800E7 /* DeskNote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeskNote.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DF62480DEE1E242BB618C167 /* DeskNoteTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DeskNoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1C2D3E4F5061728394A5B6C /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "main.swift"; path = "DeskNoteMCP/main.swift"; sourceTree = SOURCE_ROOT; };
+		B3C4D5E6F708192A3B4C5D6E /* DeskNoteMCP */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = DeskNoteMCP; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6EFAB1ECC0D092E20FE51FCD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		54AB89D79F92BD2966E41BD8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B5C6D7E8F90A1B2C3D4E5F70 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		518DA81DB9B99529C0C0AEBE = {
+			isa = PBXGroup;
+			children = (
+				A8983EE37D587BDF91ADD90F /* DeskNote */,
+				C1D2E3F405162738495A6B7C /* DeskNoteMCP */,
+				134D0325D9F1C2F4DA6D37B5 /* DeskNoteTests */,
+				2F3A6B1E78F896718625FF06 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A8983EE37D587BDF91ADD90F /* DeskNote */ = {
+			isa = PBXGroup;
+			children = (
+				C267BAE4FDF8B9D45A72C9A9 /* DeskNoteApp.swift */,
+				6A00FA0D8519C412E828A42A /* AppDelegate.swift */,
+				92C02E97AFA7F9669618A8C3 /* GlobalHotKeyManager.swift */,
+				AA3D4E14ABB5C531CE928CA1 /* NoteAppearance.swift */,
+				3687448482EAFC4337EA05B7 /* Note.swift */,
+				439C66F79A42DD25C9B3A6D0 /* NoteStore.swift */,
+				A1B2C3D4E5F60718293A4B5C /* AttachmentManager.swift */,
+				A3176E95036F2551B652C0E1 /* MarkdownStyler.swift */,
+				66E5111842DBD5B7A78A41B8 /* MarkdownTextView.swift */,
+				6EDCF9D23FEBEF06AF7AA565 /* StickyMarkdownEditor.swift */,
+				35C0A3D0BAD65B0F3D003815 /* StickyNotePanel.swift */,
+				A74EE8D584F0FC65501FB235 /* StickyNoteWindowManager.swift */,
+				64EF2CD13725C2447DE4D697 /* PaperPatternView.swift */,
+				F1A2B3C4D5E6F708192A3B4D /* PushPinView.swift */,
+				83FD450B454C9362A89AA386 /* StickyNoteView.swift */,
+				54AD1F6F8A469E7A42B1E4EE /* NoteRowView.swift */,
+				8E943CA315D62C284E45A520 /* StatusBarPopoverView.swift */,
+				86E0D33836819DCC182B6E89 /* Assets.xcassets */,
+				E6A0AEE566C52DA35CEE0DCE /* Info.plist */,
+				45F2FFBCCAE43CCFC11E261C /* DeskNote.entitlements */,
+			);
+			name = DeskNote;
+			sourceTree = "<group>";
+		};
+		134D0325D9F1C2F4DA6D37B5 /* DeskNoteTests */ = {
+			isa = PBXGroup;
+			children = (
+				CFA28FE82B1DE076DF0D9F75 /* MarkdownStylerTests.swift */,
+				2FACB27CD5BF40EEADF2C9FD /* NoteStoreTests.swift */,
+			);
+			name = DeskNoteTests;
+			sourceTree = "<group>";
+		};
+		C1D2E3F405162738495A6B7C /* DeskNoteMCP */ = {
+			isa = PBXGroup;
+			children = (
+				B1C2D3E4F5061728394A5B6C /* main.swift */,
+			);
+			name = DeskNoteMCP;
+			sourceTree = "<group>";
+		};
+		2F3A6B1E78F896718625FF06 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9E2324783E30FD842EE800E7 /* DeskNote.app */,
+				DF62480DEE1E242BB618C167 /* DeskNoteTests.xctest */,
+				B3C4D5E6F708192A3B4C5D6E /* DeskNoteMCP */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		06F05061A547CEE573600208 /* DeskNote */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5505F9AF814A7F0992DE2402 /* Build configuration list for PBXNativeTarget "DeskNote" */;
+			buildPhases = (
+				4821909E9BF9E73E471FEA84 /* Sources */,
+				6EFAB1ECC0D092E20FE51FCD /* Frameworks */,
+				F667297ED3AB90EAC07798D4 /* Resources */,
+				BDCDE123F512232435465778 /* Embed MCP Server */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BBCCDD01F310212233445576 /* PBXTargetDependency */,
+			);
+			name = DeskNote;
+			productName = DeskNote;
+			productReference = 9E2324783E30FD842EE800E7 /* DeskNote.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B9CADBEFF10E1F2031425374 /* DeskNoteMCP */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8C9DAEBF00D1E2F30415273 /* Build configuration list for PBXNativeTarget "DeskNoteMCP" */;
+			buildPhases = (
+				B4C5D6E7F8091A2B3C4D5E6F /* Sources */,
+				B5C6D7E8F90A1B2C3D4E5F70 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DeskNoteMCP;
+			productName = DeskNoteMCP;
+			productReference = B3C4D5E6F708192A3B4C5D6E /* DeskNoteMCP */;
+			productType = "com.apple.product-type.tool";
+		};
+		9B612E8BD24DCECE99C98096 /* DeskNoteTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E5A230C5C352779E4F6499D2 /* Build configuration list for PBXNativeTarget "DeskNoteTests" */;
+			buildPhases = (
+				BDA9E329ACCE0E746140CA84 /* Sources */,
+				54AB89D79F92BD2966E41BD8 /* Frameworks */,
+				25B7C02526925672442B0E39 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BE5EB07F8419F29F5E649C20 /* PBXTargetDependency */,
+			);
+			name = DeskNoteTests;
+			productName = DeskNoteTests;
+			productReference = DF62480DEE1E242BB618C167 /* DeskNoteTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					06F05061A547CEE573600208 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					9B612E8BD24DCECE99C98096 = {
+						CreatedOnToolsVersion = 27.3;
+						TestTargetID = 06F05061A547CEE573600208;
+					};
+					B9CADBEFF10E1F2031425374 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+				};
+			};
+			buildConfigurationList = 7EF2517A8FE63F4681EC5EEA /* Build configuration list for PBXProject "DeskNote" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 518DA81DB9B99529C0C0AEBE;
+			productRefGroup = 2F3A6B1E78F896718625FF06 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				06F05061A547CEE573600208 /* DeskNote */,
+				9B612E8BD24DCECE99C98096 /* DeskNoteTests */,
+				B9CADBEFF10E1F2031425374 /* DeskNoteMCP */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F667297ED3AB90EAC07798D4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5F958894A1DFC43BBCE220D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		25B7C02526925672442B0E39 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4821909E9BF9E73E471FEA84 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BD0599F6AB0EE4CD5D87D4E3 /* DeskNoteApp.swift in Sources */,
+				2175C2D2F219C3345E327637 /* AppDelegate.swift in Sources */,
+				2211D6A0A2209491E4A36415 /* GlobalHotKeyManager.swift in Sources */,
+				B415BC26EADEBE6D8B86DCB0 /* NoteAppearance.swift in Sources */,
+				D009F055317F98CC74CAC041 /* Note.swift in Sources */,
+				B66DE6AB0D493596287FB231 /* NoteStore.swift in Sources */,
+				A2B3C4D5E6F708192A3B4C5D /* AttachmentManager.swift in Sources */,
+				CB6FC1C7666AAA6423617A24 /* MarkdownStyler.swift in Sources */,
+				67CAC40E02764F909B35C4C9 /* MarkdownTextView.swift in Sources */,
+				1857993C871E77BFD7227A27 /* StickyMarkdownEditor.swift in Sources */,
+				A96C3EF0F3B4C19C3BAFB402 /* StickyNotePanel.swift in Sources */,
+				9CEA35C81143BDC5F060D9A0 /* StickyNoteWindowManager.swift in Sources */,
+				FCAB3A9836BE997E82CA8AD0 /* PaperPatternView.swift in Sources */,
+				E1A2B3C4D5E6F708192A3B4C /* PushPinView.swift in Sources */,
+				CCBC726551D5AF3D170907D6 /* StickyNoteView.swift in Sources */,
+				34048A170460B452F5EF6D4B /* NoteRowView.swift in Sources */,
+				816F4481980A8032DA3D463E /* StatusBarPopoverView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BDA9E329ACCE0E746140CA84 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CB004D998A101B53CCF709AB /* MarkdownStylerTests.swift in Sources */,
+				FEDE64FBD08818AF82EC0E55 /* NoteStoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B4C5D6E7F8091A2B3C4D5E6F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2C3D4E5F60718293A4B5C6D /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BE5EB07F8419F29F5E649C20 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 06F05061A547CEE573600208 /* DeskNote */;
+			targetProxy = 323C3B257A357C9ED069C500 /* PBXContainerItemProxy */;
+		};
+		BBCCDD01F310212233445576 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B9CADBEFF10E1F2031425374 /* DeskNoteMCP */;
+			targetProxy = BACBDCF0F20F202132435475 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		C19BB360D63F1BA9F02BAB59 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		88A29AB70C762FCDF6D9A1D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		91B8F6FB95707A0AB87A87F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = DeskNote/DeskNote.entitlements;
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DeskNote/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cellier.DeskNote;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		BB071F776B40F4837F61A6A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = DeskNote/DeskNote.entitlements;
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				CODE_SIGN_IDENTITY = "-";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DeskNote/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cellier.DeskNote;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		1CD6F2168A0DAE0628DDD709 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cellier.DeskNoteTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DeskNote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DeskNote";
+			};
+			name = Debug;
+		};
+		804C6C12DD7ADD7F19F0611C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.cellier.DeskNoteTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DeskNote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DeskNote";
+			};
+			name = Release;
+		};
+		B6C7D8E9FA0B1C2D3E4F5071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B7C8D9EAFB0C1D2E3F405172 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7EF2517A8FE63F4681EC5EEA /* Build configuration list for PBXProject "DeskNote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C19BB360D63F1BA9F02BAB59 /* Debug */,
+				88A29AB70C762FCDF6D9A1D3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5505F9AF814A7F0992DE2402 /* Build configuration list for PBXNativeTarget "DeskNote" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				91B8F6FB95707A0AB87A87F1 /* Debug */,
+				BB071F776B40F4837F61A6A3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E5A230C5C352779E4F6499D2 /* Build configuration list for PBXNativeTarget "DeskNoteTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1CD6F2168A0DAE0628DDD709 /* Debug */,
+				804C6C12DD7ADD7F19F0611C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B8C9DAEBF00D1E2F30415273 /* Build configuration list for PBXNativeTarget "DeskNoteMCP" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B6C7D8E9FA0B1C2D3E4F5071 /* Debug */,
+				B7C8D9EAFB0C1D2E3F405172 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}
