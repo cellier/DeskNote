@@ -22,6 +22,7 @@ private final class ClickableEditorScrollView: NSScrollView {
 struct StickyMarkdownEditor: NSViewRepresentable {
     let text: String
     let shouldFocusOnAppear: Bool
+    var extraLeadingInset: CGFloat = 0
     let onTextChange: (String) -> Void
     let onRequestClose: () -> Void
     let onRequestNewNote: () -> Void
@@ -60,6 +61,7 @@ struct StickyMarkdownEditor: NSViewRepresentable {
         textView.onTextChange = onTextChange
         textView.onRequestClose = onRequestClose
         textView.onRequestNewNote = onRequestNewNote
+        textView.textContainerInset = NSSize(width: 14 + extraLeadingInset, height: 8)
         textView.setPlainText(text)
 
         scrollView.documentView = textView
@@ -80,6 +82,10 @@ struct StickyMarkdownEditor: NSViewRepresentable {
         textView.onTextChange = onTextChange
         textView.onRequestClose = onRequestClose
         textView.onRequestNewNote = onRequestNewNote
+        let desiredInset = NSSize(width: 14 + extraLeadingInset, height: 8)
+        if textView.textContainerInset != desiredInset {
+            textView.textContainerInset = desiredInset
+        }
         context.coordinator.onScrollOffsetChange = onScrollOffsetChange
         context.coordinator.syncTextViewMinimumSizeIfNeeded()
 

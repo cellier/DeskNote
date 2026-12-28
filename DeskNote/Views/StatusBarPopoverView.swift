@@ -10,13 +10,23 @@ struct StatusBarPopoverView: View {
     let onHideAll: () -> Void
     let onQuit: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var confirmingDeleteID: UUID?
     @State private var showAllNotes = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
-    private let initialVisibleLimit = 8
-    private let cardSpacing: CGFloat = 8
-    private let maxListHeight: CGFloat = 420
+    private let popoverWidth: CGFloat = 436
+    private let initialVisibleLimit = 12
+    private let columnSpacing: CGFloat = 18
+    private let rowSpacing: CGFloat = 16
+    private let maxGalleryHeight: CGFloat = 472
+
+    private var gridColumns: [GridItem] {
+        [
+            GridItem(.flexible(), spacing: columnSpacing, alignment: .top),
+            GridItem(.flexible(), spacing: columnSpacing, alignment: .top)
+        ]
+    }
 
     private var sortedNotes: [Note] {
         store.sortedNotes
@@ -33,28 +43,41 @@ struct StatusBarPopoverView: View {
         !showAllNotes && sortedNotes.count > initialVisibleLimit
     }
 
-    private var computedListHeight: CGFloat {
+    private var hiddenNoteCount: Int {
+        max(0, sortedNotes.count - visibleNotes.count)
+    }
+
+    private var computedGalleryHeight: CGFloat {
         guard !visibleNotes.isEmpty else { return 0 }
-        let cardsTotal = visibleNotes.reduce(CGFloat(0)) { partial, note in
-            partial + NoteCardFormatter.estimatedCardHeight(for: note)
-        }
-        let gapsTotal = CGFloat(max(0, visibleNotes.count - 1)) * cardSpacing
-        let showMoreHeight: CGFloat = hasMoreNotes ? (cardSpacing + 30) : 0
-        let shadowPadding: CGFloat = 8
-        return min(cardsTotal + gapsTotal + showMoreHeight + shadowPadding, maxListHeight)
+        let rowCount = Int(ceil(Double(visibleNotes.count) / 2.0))
+        let rowHeight = NoteRowView.cardHeight + NoteRowView.topFastenerHeadroom
+        let rowsTotal = CGFloat(rowCount) * rowHeight
+        let gapsTotal = CGFloat(max(0, rowCount - 1)) * rowSpacing
+        let showMoreHeight: CGFloat = hasMoreNotes ? (rowSpacing + 34) : 0
+        let verticalPadding: CGFloat = 28
+        return min(rowsTotal + gapsTotal + showMoreHeight + verticalPadding, maxGalleryHeight)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if sortedNotes.isEmpty {
-                emptyState
-            } else {
-                topBar
-                noteList
+        ZStack {
+            ArchitecturalBoardBackdrop()
+                .allowsHitTesting(false)
+
+            VStack(alignment: .leading, spacing: 0) {
+                if sortedNotes.isEmpty {
+                    emptyState
+                        .padding(16)
+                } else {
+                    topBar
+                        .padding(.horizontal, 16)
+                        .padding(.top, 14)
+                        .padding(.bottom, 8)
+
+                    galleryBoard
+                }
             }
         }
-        .padding(14)
-        .frame(width: 324)
+        .frame(width: popoverWidth)
         .onAppear {
             launchAtLogin = SMAppService.mainApp.status == .enabled
             confirmingDeleteID = nil
@@ -74,8 +97,10 @@ struct StatusBarPopoverView: View {
     private var overflowMenu: some View {
         Menu {
             if !store.pinnedNotes.isEmpty {
-                Button("Hide all") {
+                Button {
                     onHideAll()
+                } label: {
+                    Label("Hide all", systemImage: "eye.slash")
                 }
                 Divider()
             }
@@ -106,46 +131,51 @@ struct StatusBarPopoverView: View {
         .help("More options")
     }
 
-    private var noteList: some View {
+    private var galleryBoard: some View {
         ScrollView {
-            LazyVStack(spacing: cardSpacing) {
-                ForEach(visibleNotes) { note in
-                    NoteRowView(
-                        note: note,
-                        isConfirmingDelete: confirmingDeleteID == note.id,
-                        onSelect: {
-                            confirmingDeleteID = nil
-                            onSelectNote(note.id)
-                        },
-                        onTogglePin: {
-                            confirmingDeleteID = nil
-                            onTogglePin(note)
-                        },
-                        onRequestDelete: {
-                            confirmingDeleteID = note.id
-                        },
-                        onConfirmDelete: {
-                            confirmingDeleteID = nil
-                            onDeleteNote(note.id)
-                        },
-                        onCancelDelete: {
-                            if confirmingDeleteID == note.id {
+            VStack(spacing: rowSpacing) {
+                LazyVGrid(columns: gridColumns, spacing: rowSpacing) {
+                    ForEach(visibleNotes) { note in
+                        NoteRowView(
+                            note: note,
+                            isConfirmingDelete: confirmingDeleteID == note.id,
+                            onSelect: {
                                 confirmingDeleteID = nil
+                                onSelectNote(note.id)
+                            },
+                            onTogglePin: {
+                                confirmingDeleteID = nil
+                                onTogglePin(note)
+                            },
+                            onRequestDelete: {
+                                confirmingDeleteID = note.id
+                            },
+                            onConfirmDelete: {
+                                confirmingDeleteID = nil
+                                onDeleteNote(note.id)
+                            },
+                            onCancelDelete: {
+                                if confirmingDeleteID == note.id {
+                                    confirmingDeleteID = nil
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
 
                 if hasMoreNotes {
-                    ShowMoreRowButton {
-                        showAllNotes = true
+                    ShowMoreGalleryButton(hiddenCount: hiddenNoteCount) {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                            showAllNotes = true
+                        }
                     }
                 }
             }
-            .padding(.horizontal, 2)
-            .padding(.vertical, 3)
+            .padding(.horizontal, 18)
+            .padding(.top, 10)
+            .padding(.bottom, 18)
         }
-        .frame(height: computedListHeight)
+        .frame(height: computedGalleryHeight)
         .scrollIndicators(.automatic)
     }
 
@@ -153,15 +183,21 @@ struct StatusBarPopoverView: View {
         GlassEffectContainer(spacing: 8) {
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 14) {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(.secondary.opacity(0.65))
+                        .padding(.top, 26)
+
                     Text("No notes yet")
                         .font(.system(size: 13, weight: .regular))
                         .foregroundStyle(.secondary)
-                        .padding(.top, 28)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, 4)
 
                     LiquidGlassNewNoteButton(action: onCreateNote)
+                        .frame(maxWidth: 220)
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.bottom, 14)
 
                 overflowMenu
             }
@@ -181,6 +217,44 @@ struct StatusBarPopoverView: View {
         }
     }
 }
+
+// MARK: - Subtle Architectural Grid Board Canvas
+
+private struct ArchitecturalBoardBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = (colorScheme == .dark)
+
+        Canvas { context, size in
+            let spacing: CGFloat = 28
+            let lineColor = dark
+                ? Color.white.opacity(0.038)
+                : Color.black.opacity(0.042)
+
+            var path = Path()
+            var x: CGFloat = spacing
+            while x < size.width {
+                let px = floor(x) + 0.5
+                path.move(to: CGPoint(x: px, y: 0))
+                path.addLine(to: CGPoint(x: px, y: size.height))
+                x += spacing
+            }
+
+            var y: CGFloat = spacing
+            while y < size.height {
+                let py = floor(y) + 0.5
+                path.move(to: CGPoint(x: 0, y: py))
+                path.addLine(to: CGPoint(x: size.width, y: py))
+                y += spacing
+            }
+
+            context.stroke(path, with: .color(lineColor), lineWidth: 0.5)
+        }
+    }
+}
+
+// MARK: - Liquid Glass Controls
 
 private struct LiquidGlassNewNoteButton: View {
     let action: () -> Void
@@ -204,36 +278,24 @@ private struct LiquidGlassNewNoteButton: View {
     }
 }
 
-private struct ShowMoreRowButton: View {
+private struct ShowMoreGalleryButton: View {
+    let hiddenCount: Int
     let action: () -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
-            Text("Show more")
-                .font(.system(size: 12.5, weight: .regular))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 30)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isHovering ? hoverFill : Color.clear)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text("Show \(hiddenCount) more")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+            .frame(height: 30)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.12)) {
-                isHovering = hovering
-            }
-        }
-    }
-
-    private var hoverFill: Color {
-        colorScheme == .dark
-            ? Color.white.opacity(0.09)
-            : Color.black.opacity(0.06)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 }

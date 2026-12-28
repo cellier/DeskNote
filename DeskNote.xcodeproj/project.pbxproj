@@ -21,6 +21,9 @@
 		9CEA35C81143BDC5F060D9A0 /* StickyNoteWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A74EE8D584F0FC65501FB235 /* StickyNoteWindowManager.swift */; };
 		FCAB3A9836BE997E82CA8AD0 /* PaperPatternView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EF2CD13725C2447DE4D697 /* PaperPatternView.swift */; };
 		E1A2B3C4D5E6F708192A3B4C /* PushPinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E6F708192A3B4D /* PushPinView.swift */; };
+		E2B3C4D5E6F708192A3B4C5D /* NoteFastenerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2B3C4D5E6F708192A3B4C5D /* NoteFastenerView.swift */; };
+		E3C4D5E6F708192A3B4C5D6E /* NoteImageExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3C4D5E6F708192A3B4C5D6E /* NoteImageExporter.swift */; };
+		E4D5E6F708192A3B4C5D6E7F /* PaperKitCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4D5E6F708192A3B4C5D6E7F /* PaperKitCanvasView.swift */; };
 		CCBC726551D5AF3D170907D6 /* StickyNoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83FD450B454C9362A89AA386 /* StickyNoteView.swift */; };
 		34048A170460B452F5EF6D4B /* NoteRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54AD1F6F8A469E7A42B1E4EE /* NoteRowView.swift */; };
 		816F4481980A8032DA3D463E /* StatusBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E943CA315D62C284E45A520 /* StatusBarPopoverView.swift */; };
@@ -77,6 +80,9 @@
 		A74EE8D584F0FC65501FB235 /* StickyNoteWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StickyNoteWindowManager.swift"; path = "DeskNote/Windows/StickyNoteWindowManager.swift"; sourceTree = SOURCE_ROOT; };
 		64EF2CD13725C2447DE4D697 /* PaperPatternView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PaperPatternView.swift"; path = "DeskNote/Views/PaperPatternView.swift"; sourceTree = SOURCE_ROOT; };
 		F1A2B3C4D5E6F708192A3B4D /* PushPinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PushPinView.swift"; path = "DeskNote/Views/PushPinView.swift"; sourceTree = SOURCE_ROOT; };
+		F2B3C4D5E6F708192A3B4C5D /* NoteFastenerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NoteFastenerView.swift"; path = "DeskNote/Views/NoteFastenerView.swift"; sourceTree = SOURCE_ROOT; };
+		F3C4D5E6F708192A3B4C5D6E /* NoteImageExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NoteImageExporter.swift"; path = "DeskNote/Views/NoteImageExporter.swift"; sourceTree = SOURCE_ROOT; };
+		F4D5E6F708192A3B4C5D6E7F /* PaperKitCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PaperKitCanvasView.swift"; path = "DeskNote/Editor/PaperKitCanvasView.swift"; sourceTree = SOURCE_ROOT; };
 		83FD450B454C9362A89AA386 /* StickyNoteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StickyNoteView.swift"; path = "DeskNote/Views/StickyNoteView.swift"; sourceTree = SOURCE_ROOT; };
 		54AD1F6F8A469E7A42B1E4EE /* NoteRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NoteRowView.swift"; path = "DeskNote/Views/NoteRowView.swift"; sourceTree = SOURCE_ROOT; };
 		8E943CA315D62C284E45A520 /* StatusBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StatusBarPopoverView.swift"; path = "DeskNote/Views/StatusBarPopoverView.swift"; sourceTree = SOURCE_ROOT; };
@@ -143,6 +149,9 @@
 				A74EE8D584F0FC65501FB235 /* StickyNoteWindowManager.swift */,
 				64EF2CD13725C2447DE4D697 /* PaperPatternView.swift */,
 				F1A2B3C4D5E6F708192A3B4D /* PushPinView.swift */,
+				F2B3C4D5E6F708192A3B4C5D /* NoteFastenerView.swift */,
+				F3C4D5E6F708192A3B4C5D6E /* NoteImageExporter.swift */,
+				F4D5E6F708192A3B4C5D6E7F /* PaperKitCanvasView.swift */,
 				83FD450B454C9362A89AA386 /* StickyNoteView.swift */,
 				54AD1F6F8A469E7A42B1E4EE /* NoteRowView.swift */,
 				8E943CA315D62C284E45A520 /* StatusBarPopoverView.swift */,
@@ -315,6 +324,9 @@
 				9CEA35C81143BDC5F060D9A0 /* StickyNoteWindowManager.swift in Sources */,
 				FCAB3A9836BE997E82CA8AD0 /* PaperPatternView.swift in Sources */,
 				E1A2B3C4D5E6F708192A3B4C /* PushPinView.swift in Sources */,
+				E2B3C4D5E6F708192A3B4C5D /* NoteFastenerView.swift in Sources */,
+				E3C4D5E6F708192A3B4C5D6E /* NoteImageExporter.swift in Sources */,
+				E4D5E6F708192A3B4C5D6E7F /* PaperKitCanvasView.swift in Sources */,
 				CCBC726551D5AF3D170907D6 /* StickyNoteView.swift in Sources */,
 				34048A170460B452F5EF6D4B /* NoteRowView.swift in Sources */,
 				816F4481980A8032DA3D463E /* StatusBarPopoverView.swift in Sources */,

@@ -171,7 +171,11 @@ final class MarkdownTextView: NSTextView {
             }
 
             if let image = AttachmentManager.loadImage(named: match.filename) {
-                let thumb = AttachmentManager.roundedThumbnail(for: image, maxWidth: maxThumbWidth)
+                let thumb = AttachmentManager.polaroidThumbnail(
+                    for: image,
+                    seedKey: match.filename,
+                    maxWidth: maxThumbWidth
+                )
                 let attachment = DeskNoteImageAttachment(
                     filename: match.filename,
                     altText: match.altText,
@@ -202,7 +206,11 @@ final class MarkdownTextView: NSTextView {
         storage.enumerateAttribute(.attachment, in: fullRange, options: []) { value, range, _ in
             guard let attachment = value as? DeskNoteImageAttachment,
                   let original = AttachmentManager.loadImage(named: attachment.filename) else { return }
-            let thumb = AttachmentManager.roundedThumbnail(for: original, maxWidth: targetWidth)
+            let thumb = AttachmentManager.polaroidThumbnail(
+                for: original,
+                seedKey: attachment.filename,
+                maxWidth: targetWidth
+            )
             attachment.applyThumbnail(thumb)
             layoutManager?.invalidateLayout(forCharacterRange: range, actualCharacterRange: nil)
             updatedAny = true
@@ -329,7 +337,11 @@ final class MarkdownTextView: NSTextView {
 
         let maxThumbWidth = availableImageWidth()
         lastThumbnailMaxWidth = maxThumbWidth
-        let thumb = AttachmentManager.roundedThumbnail(for: image, maxWidth: maxThumbWidth)
+        let thumb = AttachmentManager.polaroidThumbnail(
+            for: image,
+            seedKey: filename,
+            maxWidth: maxThumbWidth
+        )
         let attachment = DeskNoteImageAttachment(filename: filename, altText: altText, thumbnail: thumb)
 
         let insertion = NSMutableAttributedString()

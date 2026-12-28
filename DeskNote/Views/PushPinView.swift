@@ -4,41 +4,46 @@ import SceneKit
 import SwiftUI
 
 /// Offscreen SceneKit Metal PBR renderer that synthesizes and caches studio-lit 3D push-pin sprites
-/// once per `(NoteTint, isPinnedOnTop)` using real lathe-turned 3D geometry, dual-lobe clearcoat lacquer,
-/// brushed metal PBR materials, and a procedural studio softbox environment dome.
+/// once per `NoteTint` (plus a shared aligned brushed-steel needle sprite) using real lathe-turned 3D geometry,
+/// dual-lobe clearcoat lacquer, brushed metal PBR materials, and a procedural studio softbox environment dome.
+/// Rendering the body and needle in the exact same seated camera coordinate space enables 120fps continuous
+/// SwiftUI spring interpolation between seated and lifted/unpinned poses with zero bitmap-swap jump.
 private enum PushPinPBRSpriteCache {
-    private struct CacheKey: Hashable {
-        let tint: NoteTint
-        let isPinnedOnTop: Bool
+    struct SpritePair {
+        let body: NSImage
+        let needle: NSImage
     }
 
     private static let lock = NSLock()
-    private static var cache: [CacheKey: NSImage] = [:]
+    private static var bodyCache: [NoteTint: NSImage] = [:]
+    private static var cachedNeedle: NSImage?
     private static let studioEnvMap: CGImage? = makeStudioSoftboxEnvironmentMap(width: 512, height: 256)
 
     /// Logical sprite dimensions in points (rendered @3x = 168×168px with 4x MSAA for razor-crisp Retina edges).
     static let spritePointSize = NSSize(width: 56, height: 56)
 
-    static func sprite(for tint: NoteTint, isPinnedOnTop: Bool) -> NSImage? {
-        let key = CacheKey(tint: tint, isPinnedOnTop: isPinnedOnTop)
+    static func sprites(for tint: NoteTint) -> SpritePair? {
         lock.lock()
-        if let existing = cache[key] {
-            lock.unlock()
-            return existing
-        }
+        let existingBody = bodyCache[tint]
+        let existingNeedle = cachedNeedle
         lock.unlock()
 
-        guard let rendered = renderSprite(for: tint, isPinnedOnTop: isPinnedOnTop) else {
-            return nil
+        if let existingBody, let existingNeedle {
+            return SpritePair(body: existingBody, needle: existingNeedle)
         }
 
+        let body = existingBody ?? renderSprite(node: buildPinBodyNode(for: tint))
+        let needle = existingNeedle ?? renderSprite(node: buildNeedleNode())
+        guard let body, let needle else { return nil }
+
         lock.lock()
-        cache[key] = rendered
+        bodyCache[tint] = body
+        cachedNeedle = needle
         lock.unlock()
-        return rendered
+        return SpritePair(body: body, needle: needle)
     }
 
-    private static func renderSprite(for tint: NoteTint, isPinnedOnTop: Bool) -> NSImage? {
+    private static func renderSprite(node: SCNNode) -> NSImage? {
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
 
         let scene = SCNScene()
@@ -92,12 +97,7 @@ private enum PushPinPBRSpriteCache {
         scene.rootNode.addChildNode(bounceLightNode)
 
         // 3. Sculpted 3D Lathe-Turned Push-Pin Node
-        let pinRoot = buildPinNode(for: tint, showNeedle: !isPinnedOnTop)
-        if !isPinnedOnTop {
-            pinRoot.position = SCNVector3(-0.16, 0.44, 0.18)
-            pinRoot.eulerAngles = SCNVector3(0.30, -0.16, 0.27)
-        }
-        scene.rootNode.addChildNode(pinRoot)
+        scene.rootNode.addChildNode(node)
 
         // 4. Offscreen Metal SCNRenderer snapshot @3x (168×168px) with 4x MSAA
         let renderer = SCNRenderer(device: device, options: nil)
@@ -111,7 +111,7 @@ private enum PushPinPBRSpriteCache {
         return image
     }
 
-    private static func buildPinNode(for tint: NoteTint, showNeedle: Bool) -> SCNNode {
+    private static func buildPinBodyNode(for tint: NoteTint) -> SCNNode {
         let root = SCNNode()
         let spec = tint.pinPalette.pbr
 
@@ -183,25 +183,26 @@ private enum PushPinPBRSpriteCache {
         crownGeo.materials = [crownMaterial]
         root.addChildNode(SCNNode(geometry: crownGeo))
 
-        // 3. Gleaming Tapered Brushed-Steel Needle (exposed cleanly when lifted/unpinned)
-        if showNeedle {
-            let steelMaterial = SCNMaterial()
-            steelMaterial.lightingModel = .physicallyBased
-            steelMaterial.diffuse.contents = NSColor(srgbRed: 0.90, green: 0.92, blue: 0.95, alpha: 1.0)
-            steelMaterial.metalness.contents = NSNumber(value: 0.98)
-            steelMaterial.roughness.contents = NSNumber(value: 0.14)
+        return root
+    }
 
-            let needleProfile: [(Float, Float)] = [
-                (0.005, -0.86),
-                (0.016, -0.66),
-                (0.046, -0.12),
-                (0.060, 0.02)
-            ]
-            let needleGeo = makeLatheGeometry(profile: needleProfile, radialSegments: 36)
-            needleGeo.materials = [steelMaterial]
-            root.addChildNode(SCNNode(geometry: needleGeo))
-        }
+    private static func buildNeedleNode() -> SCNNode {
+        let root = SCNNode()
+        let steelMaterial = SCNMaterial()
+        steelMaterial.lightingModel = .physicallyBased
+        steelMaterial.diffuse.contents = NSColor(srgbRed: 0.90, green: 0.92, blue: 0.95, alpha: 1.0)
+        steelMaterial.metalness.contents = NSNumber(value: 0.98)
+        steelMaterial.roughness.contents = NSNumber(value: 0.14)
 
+        let needleProfile: [(Float, Float)] = [
+            (0.005, -0.86),
+            (0.016, -0.66),
+            (0.046, -0.12),
+            (0.060, 0.04)
+        ]
+        let needleGeo = makeLatheGeometry(profile: needleProfile, radialSegments: 36)
+        needleGeo.materials = [steelMaterial]
+        root.addChildNode(SCNNode(geometry: needleGeo))
         return root
     }
 
@@ -344,9 +345,9 @@ private enum PushPinPBRSpriteCache {
 }
 
 /// Interactive SceneKit PBR 3D luxury push-pin straddling and protruding ABOVE the paper's top edge
-/// (`PaperCanvasMetrics.topInset = 34pt`) into transparent desktop space.
-/// Reacts physically to pinned/unpinned state (including lifting into full unpinned state while dragging),
-/// hover micro-tilt, and press plunge. Hover cursor is managed deterministically by AppKit `StickyNotePanel`.
+/// (`PaperCanvasMetrics.topInset`) into transparent desktop space.
+/// Smoothly interpolates lift height, 3D tilt, scale, shadow offset/blur, pinhole opacity, and needle reveal
+/// over a single cohesive spring so pickup, drag, drop, and click feel like physical hardware.
 struct PushPinView: View, Equatable {
     let isPinnedOnTop: Bool
     let tint: NoteTint
@@ -357,7 +358,7 @@ struct PushPinView: View, Equatable {
     @Environment(\.colorScheme) private var colorScheme
 
     static let canvasWidth: CGFloat = 88
-    static let canvasHeight: CGFloat = 94
+    static let canvasHeight: CGFloat = 104
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.isPinnedOnTop == rhs.isPinnedOnTop
@@ -368,7 +369,7 @@ struct PushPinView: View, Equatable {
     var body: some View {
         Button {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.62, blendDuration: 0.08)) {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.72)) {
                 onToggleAlwaysOnTop()
             }
         } label: {
@@ -385,7 +386,7 @@ struct PushPinView: View, Equatable {
             )
         )
         .onHover { hovering in
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.74)) {
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.76)) {
                 isHovered = hovering
             }
         }
@@ -402,18 +403,65 @@ private struct SceneKitPushPinButtonStyle: ButtonStyle {
     let tint: NoteTint
     let colorScheme: ColorScheme
 
-    /// Paper top cut edge sits at y = 34pt; pinhole rests 8pt below it (y = 42pt),
-    /// giving generous headroom above the lifted 3D crown so scaling/tilting while dragging never clips at y = 0.
-    private let paperTopY: CGFloat = PaperCanvasMetrics.topInset
-    private let pinholeY: CGFloat = PaperCanvasMetrics.topInset + 8.0
-
     func makeBody(configuration: Configuration) -> some View {
         let isPressed = configuration.isPressed
+        let targetLift: CGFloat = {
+            if isDraggingNote {
+                return 1.12
+            }
+            if isPinnedOnTop {
+                return isPressed ? -0.14 : 0.0
+            } else {
+                return isPressed ? 0.60 : 1.0
+            }
+        }()
+
+        AnimatedPushPinHardwareView(
+            liftProgress: targetLift,
+            hoverProgress: (isHovered && !isDraggingNote) ? 1.0 : 0.0,
+            pressProgress: isPressed ? 1.0 : 0.0,
+            tint: tint,
+            colorScheme: colorScheme
+        )
+        .frame(width: PushPinView.canvasWidth, height: PushPinView.canvasHeight, alignment: .top)
+        .contentShape(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .path(in: CGRect(x: 28, y: PaperCanvasMetrics.topInset - 32, width: 32, height: 40))
+        )
+        .animation(.spring(response: 0.36, dampingFraction: 0.72), value: targetLift)
+        .animation(.spring(response: 0.24, dampingFraction: 0.76), value: isHovered)
+        .animation(.spring(response: 0.18, dampingFraction: 0.74), value: isPressed)
+    }
+}
+
+private struct AnimatedPushPinHardwareView: View, Animatable {
+    var liftProgress: CGFloat
+    var hoverProgress: CGFloat
+    var pressProgress: CGFloat
+    let tint: NoteTint
+    let colorScheme: ColorScheme
+
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(liftProgress, AnimatablePair(hoverProgress, pressProgress)) }
+        set {
+            liftProgress = newValue.first
+            hoverProgress = newValue.second.first
+            pressProgress = newValue.second.second
+        }
+    }
+
+    private var paperTopY: CGFloat { PaperCanvasMetrics.topInset }
+    private var pinholeY: CGFloat { PaperCanvasMetrics.topInset + 8.0 }
+
+    var body: some View {
+        let positiveLift = max(0, liftProgress)
+        let clampedLift = max(0, min(1.25, positiveLift))
 
         ZStack(alignment: .top) {
+            // 1. Paper-plane shadows + pinhole impression (masked cleanly to paper region y >= paperTopY)
             ZStack(alignment: .top) {
-                photographicPaperShadow(isPressed: isPressed)
-                pinholeImpression
+                photographicPaperShadow(lift: liftProgress, positiveLift: clampedLift)
+                pinholeImpression(lift: clampedLift)
             }
             .frame(width: PushPinView.canvasWidth, height: PushPinView.canvasHeight, alignment: .top)
             .mask(
@@ -424,22 +472,15 @@ private struct SceneKitPushPinButtonStyle: ButtonStyle {
             )
             .allowsHitTesting(false)
 
-            pinVisual3D(isPressed: isPressed)
+            // 2. Continuously interpolated 3D PBR push-pin body + emerging brushed-steel needle
+            pinVisual3D(lift: liftProgress, positiveLift: clampedLift)
                 .frame(width: PushPinView.canvasWidth, height: PushPinView.canvasHeight, alignment: .top)
         }
-        .frame(width: PushPinView.canvasWidth, height: PushPinView.canvasHeight, alignment: .top)
-        .contentShape(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .path(in: CGRect(x: 28, y: 6, width: 32, height: 40))
-        )
-        .animation(.spring(response: 0.34, dampingFraction: 0.62, blendDuration: 0.08), value: isPinnedOnTop)
-        .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isDraggingNote)
-        .animation(.spring(response: 0.16, dampingFraction: 0.74), value: isPressed)
-        .animation(.spring(response: 0.22, dampingFraction: 0.76), value: isHovered)
     }
 
-    private var pinholeImpression: some View {
+    private func pinholeImpression(lift: CGFloat) -> some View {
         let dark = (colorScheme == .dark)
+        let pinholeOpacity = 0.16 + 0.79 * min(1.0, lift)
         return ZStack {
             Ellipse()
                 .fill(Color.white.opacity(dark ? 0.12 : 0.60))
@@ -451,22 +492,27 @@ private struct SceneKitPushPinButtonStyle: ButtonStyle {
                 .frame(width: 2.5, height: 1.6)
                 .offset(x: 0.0, y: pinholeY - 0.9)
         }
-        .opacity(isPinnedOnTop ? (isDraggingNote ? 0.45 : 0.18) : 0.95)
+        .opacity(Double(pinholeOpacity))
     }
 
-    private func photographicPaperShadow(isPressed: Bool) -> some View {
+    private func photographicPaperShadow(lift: CGFloat, positiveLift: CGFloat) -> some View {
         let dark = (colorScheme == .dark)
-        let baseLift: CGFloat = isPinnedOnTop ? (isPressed ? -0.15 : 0.0) : (isPressed ? 0.45 : 1.0)
-        let lift: CGFloat = baseLift + (isDraggingNote ? 0.28 : 0.0)
+        let contactAlpha = max(0.0, 1.0 - positiveLift * 1.35)
+        let stemWidth = max(2.0, 4.4 - positiveLift * 2.1)
+        let crownOpacity = dark
+            ? max(0.16, 0.34 - Double(positiveLift) * 0.09)
+            : max(0.07, 0.15 - Double(positiveLift) * 0.04)
 
         return ZStack(alignment: .top) {
+            // Flange contact occlusion (fades out smoothly as pin lifts off paper)
             Ellipse()
                 .fill(Color.black.opacity(dark ? 0.56 : 0.28))
-                .frame(width: 12.0, height: 6.4)
-                .offset(x: 0.9, y: pinholeY - 3.0)
-                .blur(radius: isDraggingNote ? 1.8 : 1.1)
-                .opacity(isPinnedOnTop ? (isDraggingNote ? 0.65 : 1.0) : 0.0)
+                .frame(width: 12.0 + positiveLift * 2.0, height: 6.4 + positiveLift * 1.0)
+                .offset(x: 0.9 + positiveLift * 0.8, y: pinholeY - 3.0 + positiveLift * 0.8)
+                .blur(radius: 1.1 + positiveLift * 1.4)
+                .opacity(Double(contactAlpha))
 
+            // Stem / emerging needle shadow
             Capsule()
                 .fill(
                     LinearGradient(
@@ -478,84 +524,115 @@ private struct SceneKitPushPinButtonStyle: ButtonStyle {
                         endPoint: .bottomTrailing
                     )
                 )
-                .frame(width: isPinnedOnTop ? 4.4 : 2.1, height: 11.5 + max(0, lift) * 8.0)
+                .frame(width: stemWidth, height: 11.5 + positiveLift * 7.8)
                 .rotationEffect(.degrees(-44))
                 .offset(
-                    x: 4.8 + max(0, lift) * 3.2,
-                    y: pinholeY - 1.4 + max(0, lift) * 2.6
+                    x: 4.8 + positiveLift * 3.2,
+                    y: pinholeY - 1.4 + positiveLift * 2.6
                 )
-                .blur(radius: 1.7 + max(0, lift) * 1.4)
+                .blur(radius: 1.7 + positiveLift * 1.4)
 
+            // Crown directional cast shadow
             Ellipse()
-                .fill(Color.black.opacity(dark ? (0.34 - Double(max(0, lift)) * 0.09) : (0.15 - Double(max(0, lift)) * 0.04)))
+                .fill(Color.black.opacity(crownOpacity))
                 .frame(
-                    width: 16.0 + max(0, lift) * 3.2,
-                    height: 11.4 + max(0, lift) * 1.6
+                    width: 16.0 + positiveLift * 3.2,
+                    height: 11.4 + positiveLift * 1.6
                 )
                 .rotationEffect(.degrees(16))
                 .offset(
                     x: 9.0 + lift * 5.2,
                     y: pinholeY + 3.0 + lift * 5.2
                 )
-                .blur(radius: 3.3 + max(0, lift) * 2.5)
+                .blur(radius: 3.3 + positiveLift * 2.5)
 
+            // Soft outer penumbra
             Ellipse()
                 .fill(Color.black.opacity(dark ? 0.14 : 0.055))
                 .frame(
-                    width: 20.5 + max(0, lift) * 3.8,
-                    height: 14.0 + max(0, lift) * 1.8
+                    width: 20.5 + positiveLift * 3.8,
+                    height: 14.0 + positiveLift * 1.8
                 )
                 .rotationEffect(.degrees(16))
                 .offset(
                     x: 10.4 + lift * 6.0,
                     y: pinholeY + 4.0 + lift * 5.8
                 )
-                .blur(radius: 5.8 + max(0, lift) * 2.2)
+                .blur(radius: 5.8 + positiveLift * 2.2)
         }
     }
 
     @ViewBuilder
-    private func pinVisual3D(isPressed: Bool) -> some View {
-        let pressY: CGFloat = isPressed ? (isPinnedOnTop ? 1.1 : 2.2) : 0.0
-        let hoverScale: CGFloat = isPressed ? 0.96 : (isDraggingNote ? 1.02 : (isHovered ? 1.04 : 1.0))
-        let hoverTilt3D: Double = isDraggingNote ? 0.0 : (isHovered ? 7.5 : 0.0)
-        let hoverTilt2D: Double = isDraggingNote ? 0.0 : (isHovered ? -2.0 : 0.0)
-        // Sprite top sits at +4.0pt so seated flange base (y ≈ 38 in 56pt sprite) lands cleanly on pinholeY (42pt),
-        // while the lifted/unpinned crown top sits at y ≈ 9.5pt (>= 7pt clear headroom even at 1.028x drag scale!).
+    private func pinVisual3D(lift: CGFloat, positiveLift: CGFloat) -> some View {
+        // Seated flange base (y ≈ 38 in 56pt sprite) lands cleanly on pinholeY;
+        // lifting smoothly raises, tilts, and scales the pin while pulling the steel needle out of the pinhole.
         let spriteBaseY: CGFloat = pinholeY - 38.0
+        let liftOffsetX: CGFloat = -2.3 * lift
+        let liftOffsetY: CGFloat = -7.4 * lift
+        let scale: CGFloat = (1.0 - 0.035 * pressProgress) * (1.0 + 0.038 * hoverProgress) * (1.0 + 0.032 * positiveLift)
+        let tilt2D: Double = Double(10.5 * lift) - Double(2.0 * hoverProgress)
+        let tilt3D: Double = Double(13.5 * positiveLift) + Double(7.2 * hoverProgress)
+        let needleRevealOpacity = Double(max(0.0, min(1.0, positiveLift * 2.2)))
 
-        if let pbrSprite = PushPinPBRSpriteCache.sprite(for: tint, isPinnedOnTop: isPinnedOnTop) {
-            Image(nsImage: pbrSprite)
-                .interpolation(.high)
-                .frame(
-                    width: PushPinPBRSpriteCache.spritePointSize.width,
-                    height: PushPinPBRSpriteCache.spritePointSize.height
-                )
-                .offset(x: 0.0, y: spriteBaseY + pressY)
-                .scaleEffect(hoverScale, anchor: UnitPoint(x: 0.5, y: 0.48))
-                .rotationEffect(.degrees(hoverTilt2D), anchor: UnitPoint(x: 0.5, y: 0.50))
-                .rotation3DEffect(
-                    .degrees(hoverTilt3D),
-                    axis: (x: 0.78, y: -0.58, z: 0.12),
-                    anchor: UnitPoint(x: 0.5, y: 0.48),
-                    perspective: 0.45
-                )
-                .brightness(isHovered ? 0.035 : 0.0)
+        if let sprites = PushPinPBRSpriteCache.sprites(for: tint) {
+            ZStack(alignment: .top) {
+                // Emerging brushed-steel needle (clipped cleanly at the pinhole plane so it slides out of the paper!)
+                if needleRevealOpacity > 0.005 {
+                    Image(nsImage: sprites.needle)
+                        .interpolation(.high)
+                        .frame(
+                            width: PushPinPBRSpriteCache.spritePointSize.width,
+                            height: PushPinPBRSpriteCache.spritePointSize.height
+                        )
+                        .offset(x: liftOffsetX, y: spriteBaseY + liftOffsetY)
+                        .scaleEffect(scale, anchor: UnitPoint(x: 0.5, y: 0.62))
+                        .rotationEffect(.degrees(tilt2D), anchor: UnitPoint(x: 0.5, y: 0.68))
+                        .rotation3DEffect(
+                            .degrees(tilt3D),
+                            axis: (x: 0.74, y: -0.44, z: 0.14),
+                            anchor: UnitPoint(x: 0.5, y: 0.56),
+                            perspective: 0.45
+                        )
+                        .opacity(needleRevealOpacity)
+                        .mask(
+                            VStack(spacing: 0) {
+                                Color.black.frame(height: pinholeY + 1.5)
+                                Color.clear
+                            }
+                        )
+                }
+
+                // Lathe-turned 3D metal flange + clearcoat lacquer crown
+                Image(nsImage: sprites.body)
+                    .interpolation(.high)
+                    .frame(
+                        width: PushPinPBRSpriteCache.spritePointSize.width,
+                        height: PushPinPBRSpriteCache.spritePointSize.height
+                    )
+                    .offset(x: liftOffsetX, y: spriteBaseY + liftOffsetY)
+                    .scaleEffect(scale, anchor: UnitPoint(x: 0.5, y: 0.62))
+                    .rotationEffect(.degrees(tilt2D), anchor: UnitPoint(x: 0.5, y: 0.68))
+                    .rotation3DEffect(
+                        .degrees(tilt3D),
+                        axis: (x: 0.74, y: -0.44, z: 0.14),
+                        anchor: UnitPoint(x: 0.5, y: 0.56),
+                        perspective: 0.45
+                    )
+                    .brightness(Double(0.035 * hoverProgress))
+            }
         } else {
-            headlessFallbackPin(isPressed: isPressed)
+            headlessFallbackPin(lift: lift, positiveLift: positiveLift)
         }
     }
 
-    private func headlessFallbackPin(isPressed: Bool) -> some View {
+    private func headlessFallbackPin(lift: CGFloat, positiveLift: CGFloat) -> some View {
         let palette = tint.pinPalette
-        let liftY: CGFloat = isPinnedOnTop ? (isPressed ? 1.0 : 0.0) : -4.5
         return ZStack(alignment: .top) {
-            if !isPinnedOnTop {
-                Rectangle()
-                    .fill(Color(white: 0.78))
-                    .frame(width: 1.5, height: 8)
-                    .offset(y: pinholeY - 2)
-            }
+            Rectangle()
+                .fill(Color(white: 0.78))
+                .frame(width: 1.5, height: 8)
+                .offset(y: pinholeY - 2)
+                .opacity(Double(min(1.0, positiveLift * 2.0)))
             Ellipse()
                 .fill(palette.midtone)
                 .frame(width: 16, height: 13.5)
@@ -565,6 +642,6 @@ private struct SceneKitPushPinButtonStyle: ButtonStyle {
                 )
                 .offset(y: paperTopY - 15)
         }
-        .offset(y: liftY)
+        .offset(y: -5.5 * lift)
     }
 }

@@ -70,6 +70,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
     var frame: NoteFrame?
     var tint: NoteTint
     var paperPattern: PaperPattern
+    var paperStyle: String?
+    var fastener: String?
+    var restingTiltDegrees: Double?
+    var drawingFilename: String?
     var isAlwaysOnTop: Bool
     var dockedEdge: DockedEdge?
     var undockedFrame: NoteFrame?
@@ -83,6 +87,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         case frame
         case tint
         case paperPattern
+        case paperStyle
+        case fastener
+        case restingTiltDegrees
+        case drawingFilename
         case isAlwaysOnTop
         case dockedEdge
         case undockedFrame
@@ -97,6 +105,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         frame: NoteFrame? = nil,
         tint: NoteTint = .neutral,
         paperPattern: PaperPattern = .plain,
+        paperStyle: String? = nil,
+        fastener: String? = nil,
+        restingTiltDegrees: Double? = nil,
+        drawingFilename: String? = nil,
         isAlwaysOnTop: Bool = true,
         dockedEdge: DockedEdge? = nil,
         undockedFrame: NoteFrame? = nil,
@@ -109,6 +121,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         self.frame = frame
         self.tint = tint
         self.paperPattern = paperPattern
+        self.paperStyle = paperStyle
+        self.fastener = fastener
+        self.restingTiltDegrees = restingTiltDegrees
+        self.drawingFilename = drawingFilename
         self.isAlwaysOnTop = isAlwaysOnTop
         self.dockedEdge = dockedEdge
         self.undockedFrame = undockedFrame
@@ -132,6 +148,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         } else {
             paperPattern = .plain
         }
+        paperStyle = try container.decodeIfPresent(String.self, forKey: .paperStyle)
+        fastener = try container.decodeIfPresent(String.self, forKey: .fastener)
+        restingTiltDegrees = try container.decodeIfPresent(Double.self, forKey: .restingTiltDegrees)
+        drawingFilename = try container.decodeIfPresent(String.self, forKey: .drawingFilename)
         isAlwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .isAlwaysOnTop) ?? true
         if let rawEdge = try container.decodeIfPresent(String.self, forKey: .dockedEdge) {
             dockedEdge = DockedEdge(rawValue: rawEdge)

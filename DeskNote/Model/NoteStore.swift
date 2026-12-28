@@ -60,7 +60,9 @@ final class NoteStore {
         content: String = "",
         frame: NoteFrame? = nil,
         tint: NoteTint = .neutral,
-        paperPattern: PaperPattern = .plain
+        paperPattern: PaperPattern = .plain,
+        paperStyle: PaperStyle = .rounded,
+        fastener: NoteFastener = .pin
     ) -> Note {
         let now = Date()
         let note = Note(
@@ -69,6 +71,8 @@ final class NoteStore {
             frame: frame,
             tint: tint,
             paperPattern: paperPattern,
+            paperStyle: paperStyle,
+            fastener: fastener,
             createdAt: now,
             updatedAt: now
         )
@@ -116,6 +120,28 @@ final class NoteStore {
         saveImmediately()
     }
 
+    func updatePaperStyle(id: UUID, style: PaperStyle) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        guard notes[index].paperStyle != style else { return }
+        notes[index].paperStyle = style
+        saveImmediately()
+    }
+
+    func updateFastener(id: UUID, fastener: NoteFastener) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        guard notes[index].fastener != fastener else { return }
+        notes[index].fastener = fastener
+        saveImmediately()
+    }
+
+    func updateDrawingFilename(id: UUID, filename: String?) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        guard notes[index].drawingFilename != filename else { return }
+        notes[index].drawingFilename = filename
+        notes[index].updatedAt = Date()
+        saveImmediately()
+    }
+
     func setAlwaysOnTop(id: UUID, isAlwaysOnTop: Bool) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
         guard notes[index].isAlwaysOnTop != isAlwaysOnTop else { return }
@@ -136,6 +162,7 @@ final class NoteStore {
         notes.removeAll { $0.id == id }
         saveImmediately()
         cleanupOrphanedAttachments(from: removedNote.content)
+        cleanupDrawing(filename: removedNote.drawingFilename)
     }
 
     func unpinAll() {
@@ -266,6 +293,17 @@ final class NoteStore {
             let fileURL = attachmentsDir.appendingPathComponent(safeName, isDirectory: false)
             try? FileManager.default.removeItem(at: fileURL)
         }
+    }
+
+    private func cleanupDrawing(filename: String?) {
+        guard let filename else { return }
+        let safeName = (filename as NSString).lastPathComponent
+        guard !safeName.isEmpty, safeName != ".", safeName != ".." else { return }
+        // Keep file if another note references it
+        if notes.contains(where: { $0.drawingFilename == safeName }) { return }
+        let drawingsDir = storageDirectoryURL.appendingPathComponent("Drawings", isDirectory: true)
+        let fileURL = drawingsDir.appendingPathComponent(safeName, isDirectory: false)
+        try? FileManager.default.removeItem(at: fileURL)
     }
 
     static func referencedAttachmentFilenames(in markdown: String) -> Set<String> {

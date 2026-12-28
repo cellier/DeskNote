@@ -1019,15 +1019,15 @@ final class StickyNotePanel: NSPanel {
             return .passthrough(shouldActivate: false)
         }
 
-        // Top-right hover buttons (two pixel-identical 24×24 Liquid Glass circles for `...` & `×`):
-        // pass through immediately so menu & close work cleanly.
-        let controlsBarBottom = paper.maxY - 32
-        if windowPoint.y >= controlsBarBottom && windowPoint.x >= paper.maxX - 62 {
+        // Top-right hover buttons (three pixel-identical 24×24 Liquid Glass circles for Draw, `...`, & `×`):
+        // pass through immediately so drawing, menu, & close work cleanly.
+        let controlsBarBottom = paper.maxY - 34
+        if windowPoint.y >= controlsBarBottom && windowPoint.x >= paper.maxX - 96 {
             return .passthrough(shouldActivate: true)
         }
 
-        // Adjacent strip where inline "Delete note" confirmation can appear: click fires button, drag moves note.
-        if windowPoint.y >= controlsBarBottom && windowPoint.x >= paper.maxX - 142 {
+        // Adjacent strip where inline "Delete note" or "Clear / Done" confirmation can appear: click fires button, drag moves note.
+        if windowPoint.y >= controlsBarBottom && windowPoint.x >= paper.maxX - 168 {
             return .clickOrDrag(threshold: 4, focusOnClick: false)
         }
 
@@ -1036,14 +1036,19 @@ final class StickyNotePanel: NSPanel {
             return .immediateDrag
         }
 
+        // In PaperKit drawing mode, route all interior paper clicks/drags directly to the drawing canvas & toolbar.
+        if interactionState.isDrawingMode {
+            return .passthrough(shouldActivate: true)
+        }
+
         // Never hijack drags on a visible overlay NSScroller thumb/track inside the right paper margin.
         if contentContainerView.hitTest(windowPoint) is NSScroller {
             return .passthrough(shouldActivate: true)
         }
 
-        // Reserve the bottom-right 34×34pt page-curl corner inside the paper for SwiftUI hover/click tear-off
+        // Reserve the bottom-right 42×42pt page-curl corner inside the paper for SwiftUI hover/click tear-off
         // (outer 6pt / inner 3pt resize rim was already handled above).
-        if windowPoint.x >= paper.maxX - 34 && windowPoint.y <= paper.minY + 34 {
+        if windowPoint.x >= paper.maxX - 42 && windowPoint.y <= paper.minY + 42 {
             return .passthrough(shouldActivate: true)
         }
 

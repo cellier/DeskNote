@@ -7,6 +7,7 @@ import Observation
 final class PanelInteractionState {
     var isDragging: Bool = false
     var dragTiltDegrees: Double = 0
+    var isDrawingMode: Bool = false
 }
 
 struct NoteFrame: Codable, Equatable, Sendable {
@@ -47,6 +48,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
     var frame: NoteFrame?
     var tint: NoteTint
     var paperPattern: PaperPattern
+    var paperStyle: PaperStyle
+    var fastener: NoteFastener
+    var restingTiltDegrees: Double
+    var drawingFilename: String?
     var isAlwaysOnTop: Bool
     var dockedEdge: DockedEdge?
     var undockedFrame: NoteFrame?
@@ -60,6 +65,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         case frame
         case tint
         case paperPattern
+        case paperStyle
+        case fastener
+        case restingTiltDegrees
+        case drawingFilename
         case isAlwaysOnTop
         case dockedEdge
         case undockedFrame
@@ -74,6 +83,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         frame: NoteFrame? = nil,
         tint: NoteTint = .neutral,
         paperPattern: PaperPattern = .plain,
+        paperStyle: PaperStyle = .rounded,
+        fastener: NoteFastener = .pin,
+        restingTiltDegrees: Double? = nil,
+        drawingFilename: String? = nil,
         isAlwaysOnTop: Bool = true,
         dockedEdge: DockedEdge? = nil,
         undockedFrame: NoteFrame? = nil,
@@ -86,6 +99,10 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         self.frame = frame
         self.tint = tint
         self.paperPattern = paperPattern
+        self.paperStyle = paperStyle
+        self.fastener = fastener
+        self.restingTiltDegrees = Self.clampedRestingTilt(restingTiltDegrees ?? Self.naturalRestingTilt(for: id))
+        self.drawingFilename = drawingFilename
         self.isAlwaysOnTop = isAlwaysOnTop
         self.dockedEdge = dockedEdge
         self.undockedFrame = undockedFrame
@@ -101,11 +118,36 @@ struct Note: Identifiable, Codable, Equatable, Sendable {
         frame = try container.decodeIfPresent(NoteFrame.self, forKey: .frame)
         tint = try container.decodeIfPresent(NoteTint.self, forKey: .tint) ?? .neutral
         paperPattern = try container.decodeIfPresent(PaperPattern.self, forKey: .paperPattern) ?? .plain
+        paperStyle = try container.decodeIfPresent(PaperStyle.self, forKey: .paperStyle) ?? .rounded
+        fastener = try container.decodeIfPresent(NoteFastener.self, forKey: .fastener) ?? .pin
+        if let decodedTilt = try container.decodeIfPresent(Double.self, forKey: .restingTiltDegrees) {
+            restingTiltDegrees = Self.clampedRestingTilt(decodedTilt)
+        } else {
+            restingTiltDegrees = Self.naturalRestingTilt(for: id)
+        }
+        drawingFilename = try container.decodeIfPresent(String.self, forKey: .drawingFilename)
         isAlwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .isAlwaysOnTop) ?? true
         dockedEdge = try container.decodeIfPresent(DockedEdge.self, forKey: .dockedEdge)
         undockedFrame = try container.decodeIfPresent(NoteFrame.self, forKey: .undockedFrame)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    }
+
+    /// Generates a subtle, organic, real-world resting tilt angle in [-2.1°, -0.7°] ∪ [0.7°, 2.1°]
+    /// deterministically from a UUID so notes feel hand-placed without impairing readability.
+    static func naturalRestingTilt(for id: UUID) -> Double {
+        let bytes = withUnsafeBytes(of: id.uuid) { Array($0) }
+        let hash = bytes.reduce(UInt64(0x9E37_79B9_7F4A_7C15)) { acc, byte in
+            (acc ^ UInt64(byte)) &* 0x1000_0000_01B3
+        }
+        let sign: Double = (hash & 1) == 0 ? 1.0 : -1.0
+        let unit = Double((hash >> 8) & 0xFFFF) / 65535.0
+        let magnitude = 0.7 + unit * 1.4 // 0.7° ... 2.1°
+        return (sign * magnitude * 100.0).rounded() / 100.0
+    }
+
+    static func clampedRestingTilt(_ degrees: Double) -> Double {
+        max(-2.5, min(2.5, degrees))
     }
 
     /// Clean single-line summary extracted from the first non-empty line,

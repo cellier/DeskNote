@@ -164,6 +164,16 @@ final class StickyNoteWindowManager: NSObject, NSWindowDelegate {
                 },
                 onUndock: { [weak self] in
                     self?.undockNote(id: id, focus: true)
+                },
+                onCopyAsImage: { [weak self] in
+                    guard let self, let currentNote = self.store.note(for: id) else { return false }
+                    let size = self.panels[id]?.frame.size ?? self.defaultSize
+                    let appearance = self.panels[id]?.effectiveAppearance ?? NSApp.effectiveAppearance
+                    return await NoteImageExporter.copyNoteAsImage(
+                        note: currentNote,
+                        panelSize: size,
+                        appearance: appearance
+                    )
                 }
             )
         )

@@ -5,9 +5,9 @@ import SwiftUI
 /// Tight outer transparent margins keep photographic paper shadows soft while preventing invisible outer pixels
 /// from intercepting clicks meant for neighboring desktop windows.
 enum PaperCanvasMetrics {
-    static let topInset: CGFloat = 34
-    static let sideInset: CGFloat = 14
-    static let bottomInset: CGFloat = 16
+    static let topInset: CGFloat = 44
+    static let sideInset: CGFloat = 34
+    static let bottomInset: CGFloat = 38
     static let paperCornerRadius: CGFloat = 16
 }
 
@@ -694,6 +694,141 @@ enum PaperPattern: String, CaseIterable, Codable, Identifiable, Sendable {
         case .cornell: "sidebar.left"
         case .checklist: "list.bullet.rectangle"
         case .crosshair: "plus"
+        }
+    }
+}
+
+enum NoteFastener: String, CaseIterable, Codable, Identifiable, Sendable {
+    case pin
+    case clearTape
+    case washiTape
+    case paperclip
+    case binderClip
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .pin: "Push-Pin"
+        case .clearTape: "Clear Tape"
+        case .washiTape: "Washi Tape"
+        case .paperclip: "Paperclip"
+        case .binderClip: "Binder Clip"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .pin: "pin"
+        case .clearTape: "rectangle.dashed"
+        case .washiTape: "rectangle.fill"
+        case .paperclip: "paperclip"
+        case .binderClip: "paperclip.circle"
+        }
+    }
+}
+
+enum PaperTextureKind: String, Sendable {
+    case laidCotton
+    case smoothArchival
+    case coldPressWatercolor
+    case recycledKraft
+    case linenWeave
+    case vellumParchment
+}
+
+enum PaperStyle: String, CaseIterable, Codable, Identifiable, Sendable {
+    case rounded
+    case sharp
+    case deckle
+    case tornBottom
+    case perforated
+    case looseLeaf
+    case scalloped
+    case ticket
+    case stacked
+    case kraft
+    case watercolor
+    case linen
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .rounded: "Rounded Archival"
+        case .sharp: "Square Cut"
+        case .deckle: "Handmade Deckle"
+        case .tornBottom: "Torn Pad"
+        case .perforated: "Perforated Pad"
+        case .looseLeaf: "Loose-Leaf"
+        case .scalloped: "Postage Stamp"
+        case .ticket: "Vintage Ticket"
+        case .stacked: "Sticky Stack"
+        case .kraft: "Raw Kraft"
+        case .watercolor: "Watercolor Rag"
+        case .linen: "Woven Linen"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .rounded: "rectangle.roundedtop"
+        case .sharp: "rectangle"
+        case .deckle: "doc.plaintext"
+        case .tornBottom: "receipt"
+        case .perforated: "list.clipboard"
+        case .looseLeaf: "book.pages"
+        case .scalloped: "seal"
+        case .ticket: "ticket"
+        case .stacked: "square.stack"
+        case .kraft: "shippingbox"
+        case .watercolor: "paintbrush.pointed"
+        case .linen: "square.grid.3x3"
+        }
+    }
+
+    var textureKind: PaperTextureKind {
+        switch self {
+        case .rounded, .tornBottom, .stacked:
+            return .laidCotton
+        case .sharp, .perforated, .looseLeaf:
+            return .smoothArchival
+        case .deckle, .watercolor:
+            return .coldPressWatercolor
+        case .kraft, .ticket:
+            return .recycledKraft
+        case .linen:
+            return .linenWeave
+        case .scalloped:
+            return .vellumParchment
+        }
+    }
+
+    /// Extra leading text inset needed for styles with left punch holes (e.g. Loose-Leaf).
+    var extraLeadingContentInset: CGFloat {
+        switch self {
+        case .looseLeaf: return 18
+        case .scalloped, .deckle: return 4
+        default: return 0
+        }
+    }
+
+    /// Extra top header clearance for styles with top perforation holes.
+    var extraTopContentInset: CGFloat {
+        switch self {
+        case .perforated: return 10
+        case .scalloped, .deckle: return 4
+        default: return 0
+        }
+    }
+
+    /// Whether the bottom-right page curl fits cleanly on this edge geometry.
+    var supportsPageCurl: Bool {
+        switch self {
+        case .rounded, .sharp, .perforated, .looseLeaf, .stacked, .kraft, .watercolor, .linen:
+            return true
+        case .deckle, .tornBottom, .scalloped, .ticket:
+            return false
         }
     }
 }
