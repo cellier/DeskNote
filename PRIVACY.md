@@ -19,5 +19,7 @@ Paperie runs inside the **macOS App Sandbox**. It only accesses files that you e
 If you optionally configure an external local AI tool to connect to Paperie's built-in local Model Context Protocol (MCP) helper, all communication happens strictly over local standard I/O (`stdio`) on your Mac — never over the internet by Paperie itself.
 
 ## 5. Contact & Support
-If you have any questions about this Privacy Policy or Paperie, please open an issue or reach out via our support page:
-- **Support & Issues:** https://github.com/cellier/DeskNote/issues
+If you have any questions about this Privacy Policy or Paperie, please reach out directly:
+- **Email:** shengbixing@gmail.com
+- **Support Page:** https://cellier.github.io/DeskNote/support.html
+- **GitHub Issues:** https://github.com/cellier/DeskNote/issues
